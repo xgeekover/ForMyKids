@@ -28,7 +28,15 @@ function ac() {
 
 export function resume() {
   const c = ac();
-  if (c && c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+  if (c && c.state === 'suspended') {
+    // resume() 은 Promise 를 반환하며 iOS 오디오 인터럽트 등에서 '거부'될 수 있다.
+    // try/catch 는 Promise 거부를 못 잡으므로 반드시 .catch 로 삼켜야
+    // unhandledrejection → 크래시 가드 오발동(게임 화면이 통째로 사라짐)을 막는다.
+    try {
+      const p = c.resume();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+  }
 }
 export function isMuted() { return muted; }
 export function setMuted(m) {

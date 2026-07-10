@@ -38,9 +38,9 @@ export const GAMES = [
   {
     id: 'dodge',
     title: '우주선 똥 피하기',
-    sub: '좌우로 피하고 진화해요',
+    sub: '피하고 · 모으고 · 진화해요!',
     icon: '🚀',
-    floaters: ['💩', '🍌', '☄️'],
+    floaters: ['💩', '⭐', '🌈'],
     c1: '#e6dcff', c2: '#b69bff', ink: '#4a3a86',
     path: 'games/dodge/index.html',
   },

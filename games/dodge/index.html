@@ -18,8 +18,13 @@
 </head>
 
 <body class="fmk-reset dodge-body">
+  <!-- 은은한 성운(배경 장식) -->
+  <div class="nebula nebula--1" aria-hidden="true"></div>
+  <div class="nebula nebula--2" aria-hidden="true"></div>
+  <div class="nebula nebula--3" aria-hidden="true"></div>
+
   <!-- 🏠 홈으로 (플랫폼 메인 런처로) — 좌상단 공통 버튼 -->
-  <a class="fmk-home-btn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
+  <a class="fmk-home-btn" id="homeBtn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
     <span class="fmk-home-emoji" aria-hidden="true">🏠</span>
     <span class="fmk-home-text">홈</span>
   </a>
@@ -27,25 +32,47 @@
   <!-- 게임 캔버스 -->
   <canvas id="game" aria-label="우주선 똥 피하기 게임 화면"></canvas>
 
-  <!-- 상단 정보 (점수 · 진화 단계 · 보호막) -->
+  <!-- 피버 모드 무지개 테두리 -->
+  <div id="feverFrame" class="fever-frame is-hidden" aria-hidden="true"></div>
+
+  <!-- 상단 정보 (점수 · 콤보 · 진화 단계 · 보호막) -->
   <div id="hud" class="hud" aria-hidden="false">
-    <div class="hud-pill" title="점수">
+    <div class="hud-pill hud-pill--score" title="점수">
       <span class="hud-icon" aria-hidden="true">⭐</span>
       <span id="score" class="hud-value">0</span>
     </div>
+    <div class="hud-pill hud-pill--combo is-hidden" id="comboPill" title="콤보">
+      <span class="hud-icon" aria-hidden="true">🔥</span>
+      <span id="comboVal" class="hud-value">x2</span>
+    </div>
     <div class="hud-pill" id="stagePill" title="우주선 진화 단계">
-      <span class="hud-icon" aria-hidden="true">🚀</span>
+      <span class="hud-icon" id="stageIcon" aria-hidden="true">🚀</span>
       <span id="stageLabel" class="hud-value">Lv.1</span>
+      <span class="evo-bar" aria-hidden="true"><span id="evoFill" class="evo-fill"></span></span>
     </div>
     <div class="hud-pill hud-pill--shield is-hidden" id="shieldPill" title="보호막 (1회 방어)">
       <span class="hud-icon" aria-hidden="true">🛡️</span>
     </div>
   </div>
 
-  <!-- 모바일 터치 조작 버튼 (좌/우) — 데스크톱에서도 클릭 가능 -->
+  <!-- 진행 중 아이템 효과 타이머 (🌈 피버 · 🧲 자석 · 🐌 슬로우) -->
+  <div id="fxPills" class="fx-pills" aria-hidden="true"></div>
+
+  <!-- 우상단: 일시정지 · 소리 -->
+  <div class="corner-btns">
+    <button class="corner-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    <button class="corner-btn is-hidden" id="btnPause" type="button" aria-label="일시정지">⏸️</button>
+  </div>
+
+  <!-- 모바일 터치 조작 버튼 (좌/우) — 화면을 드래그해서 움직일 수도 있어요 -->
   <div id="touch" class="touch-controls" aria-hidden="false">
     <button class="touch-btn" id="btnLeft" type="button" aria-label="왼쪽으로 이동">⬅️</button>
     <button class="touch-btn" id="btnRight" type="button" aria-label="오른쪽으로 이동">➡️</button>
+  </div>
+
+  <!-- 카운트다운 (3 · 2 · 1 · 출발!) -->
+  <div id="countdown" class="countdown is-hidden" aria-hidden="true">
+    <span id="countNum" class="count-num">3</span>
   </div>
 
   <!-- 시작 화면 -->
@@ -53,10 +80,14 @@
     <div class="screen-card">
       <div class="screen-emoji floaty-emoji" aria-hidden="true">🚀</div>
       <h1 class="screen-title">우주선 똥 피하기</h1>
+      <div class="start-best" id="startBestWrap">
+        <span aria-hidden="true">🏅</span> 최고 점수 <b id="startBest">0</b>점
+      </div>
       <div class="how-to" aria-hidden="false">
-        <div class="how-row"><span class="how-keys">⬅️ ➡️</span><span class="how-text">움직여요</span></div>
-        <div class="how-row"><span class="how-avoid">💩 🍌 ☄️</span><span class="how-text">피해요!</span></div>
-        <div class="how-row"><span class="how-get">🛡️</span><span class="how-text">먹으면 한 번 막아줘요</span></div>
+        <div class="how-row"><span class="how-keys">👆 ⬅️ ➡️</span><span class="how-text">손가락이나 화살표로 움직여요</span></div>
+        <div class="how-row"><span class="how-avoid">💩 🍌 ☄️</span><span class="how-text">떨어지는 건 피해요!</span></div>
+        <div class="how-row"><span class="how-get">⭐</span><span class="how-text">별을 모으면 콤보 보너스!</span></div>
+        <div class="how-row"><span class="how-get">🛡️ 🌈 🧲 🐌</span><span class="how-text">신기한 아이템을 먹어봐요</span></div>
       </div>
       <button class="fmk-btn fmk-btn--mint big-start" id="btnStart" type="button">
         <span aria-hidden="true">🎮</span> 시작하기
@@ -64,11 +95,32 @@
     </div>
   </div>
 
+  <!-- 일시정지 화면 -->
+  <div id="pauseScreen" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" aria-hidden="true">☕</div>
+      <h2 class="screen-title">잠깐 쉬는 중</h2>
+      <p class="over-msg">준비되면 다시 날아볼까? 🚀</p>
+      <div class="btn-col">
+        <button class="fmk-btn fmk-btn--mint big-start" id="btnResume" type="button">
+          <span aria-hidden="true">▶️</span> 계속하기
+        </button>
+        <button class="fmk-btn big-start" id="btnRestart" type="button">
+          <span aria-hidden="true">🔄</span> 처음부터
+        </button>
+        <a class="fmk-btn fmk-btn--sky big-start" href="../../index.html">
+          <span aria-hidden="true">🏠</span> 홈으로
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- 게임 오버 화면 -->
   <div id="overScreen" class="screen">
     <div class="screen-card">
       <div class="screen-emoji" id="overEmoji" aria-hidden="true">💫</div>
-      <h2 class="screen-title screen-title--over">아차차!</h2>
+      <div id="newRecord" class="new-record is-hidden">🎉 신기록!</div>
+      <h2 class="screen-title screen-title--over" id="overTitle">아차차!</h2>
       <p class="over-msg">다시 도전해서<br/>우주선을 진화시켜볼까? 🚀✨</p>
       <div class="over-scores">
         <div class="over-score">
@@ -79,6 +131,11 @@
           <div class="over-score-label">최고 점수</div>
           <div class="over-score-value over-score-value--best" id="bestScore">0</div>
         </div>
+      </div>
+      <div class="over-mini-stats">
+        <span class="mini-stat" title="모은 별">⭐ <b id="statStars">0</b></span>
+        <span class="mini-stat" title="최대 콤보">🔥 <b id="statCombo">x0</b></span>
+        <span class="mini-stat" title="진화 단계">🛸 <b id="statStage">Lv.1</b></span>
       </div>
       <!-- 이번 판에 새로 딴 칭찬 도장(업적) -->
       <div id="newAchieves" class="new-achieves is-hidden"></div>

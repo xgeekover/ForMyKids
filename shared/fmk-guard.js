@@ -59,7 +59,14 @@ export function installCrashGuard(opts = {}) {
     if (IGNORE.test(e.message || '')) return                   // 무해한 잡음 무시
     showFallback(homeHref, isLauncher)
   })
-  window.addEventListener('unhandledrejection', () => showFallback(homeHref, isLauncher))
+  window.addEventListener('unhandledrejection', (e) => {
+    // 오디오/미디어 재생 거부(NotAllowedError 등)는 게임 진행에 무해한 잡음 —
+    // 이런 것으로 전체 화면 폴백을 띄우면 멀쩡히 플레이 중이던 게임이 통째로 사라진다.
+    const r = e && e.reason
+    const sig = ((r && r.name) || '') + ' ' + ((r && r.message) || (typeof r === 'string' ? r : ''))
+    if (/NotAllowedError|AbortError|InvalidStateError|play\(\) request was interrupted/i.test(sig)) return
+    showFallback(homeHref, isLauncher)
+  })
 }
 
 /** 운영 빌드에서만 서비스워커 등록(오프라인 캐싱). dev/file:// 에선 건너뜀. */
