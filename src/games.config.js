@@ -72,6 +72,15 @@ export const GAMES = [
     path: 'games/mole/index.html',
   },
   {
+    id: 'simon',
+    title: '반짝반짝 순서 기억',
+    sub: '반짝이는 순서를 따라 눌러요',
+    icon: '🧠',
+    floaters: ['🐤', '🐸', '🐳'],
+    c1: '#e9e2ff', c2: '#c3b2ff', ink: '#5a4a8a',
+    path: 'games/simon/index.html',
+  },
+  {
     id: 'maze',
     title: '동화책 미로 탈출',
     sub: '고양이를 생선까지 데려가요',

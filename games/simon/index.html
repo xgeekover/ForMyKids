@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#e9e2ff" />
+  <title>반짝반짝 순서 기억 🧠</title>
+
+  <!-- 귀여운 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- 플랫폼 공통 Storybook 테마 -->
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <!-- 게임 전용 스타일 -->
+  <link rel="stylesheet" href="simon.css" />
+</head>
+
+<body class="fmk-reset simon-body">
+  <!-- 🏠 홈으로 (플랫폼 메인 런처로) — 좌상단 공통 버튼 -->
+  <a class="fmk-home-btn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
+    <span class="fmk-home-emoji" aria-hidden="true">🏠</span>
+    <span class="fmk-home-text">홈</span>
+  </a>
+
+  <!-- 우상단: 소리 -->
+  <div class="corner-btns">
+    <button class="corner-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기">🔊</button>
+  </div>
+
+  <!-- 상단 정보 (레벨 · 하트 · 점수) -->
+  <div id="hud" class="hud is-hidden" aria-hidden="true">
+    <div class="hud-pill" title="레벨">
+      <span class="hud-icon" aria-hidden="true">🧠</span>
+      <span id="levelLabel" class="hud-value">Lv.1</span>
+    </div>
+    <div class="hud-pill hud-pill--hearts" title="남은 하트">
+      <span id="hearts" class="hud-value">❤️❤️❤️</span>
+    </div>
+    <div class="hud-pill hud-pill--score" title="점수">
+      <span class="hud-icon" aria-hidden="true">⭐</span>
+      <span id="score" class="hud-value">0</span>
+    </div>
+  </div>
+
+  <!-- 지금 뭘 할 차례인지 알려주는 배너 -->
+  <div id="phaseBanner" class="phase-banner is-hidden" aria-live="polite">잘 봐요! 👀</div>
+
+  <!-- 4패드 + 진행 점 -->
+  <main id="stage" class="stage is-hidden" aria-label="순서 기억 패드">
+    <div id="padGrid" class="pad-grid"><!-- JS 가 패드 4개 생성 --></div>
+    <div id="progressDots" class="progress-dots" aria-label="따라한 순서 진행"></div>
+  </main>
+
+  <!-- 시작 화면 -->
+  <div id="startScreen" class="screen is-open">
+    <div class="screen-card">
+      <div class="screen-emoji floaty-emoji" aria-hidden="true">🧠</div>
+      <h1 class="screen-title">반짝반짝 순서 기억</h1>
+      <div class="start-best" id="startBestWrap">
+        <span aria-hidden="true">🏅</span> 최고 기록 <b id="startBestLevel">Lv.0</b> · <b id="startBest">0</b>점
+      </div>
+      <div class="how-to" aria-hidden="false">
+        <div class="how-row"><span class="how-get">👀</span><span class="how-text">동물 친구들이 반짝이는 순서를 잘 봐요</span></div>
+        <div class="how-row"><span class="how-get">👆</span><span class="how-text">똑같은 순서로 따라 눌러요</span></div>
+        <div class="how-row"><span class="how-get">📈</span><span class="how-text">성공할 때마다 한 개씩 길어져요!</span></div>
+        <div class="how-row"><span class="how-avoid">❤️</span><span class="how-text">틀려도 괜찮아요, 세 번까지 다시!</span></div>
+      </div>
+      <button class="fmk-btn fmk-btn--mint big-start" id="btnStart" type="button">
+        <span aria-hidden="true">🎮</span> 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 끝 화면 -->
+  <div id="endScreen" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" id="endEmoji" aria-hidden="true">🎉</div>
+      <div id="newRecord" class="new-record is-hidden">🎉 신기록!</div>
+      <h2 class="screen-title">참 잘했어요!</h2>
+      <div class="clear-stars" id="clearStars" aria-label="받은 별">
+        <span class="cstar" data-i="0">⭐</span><span class="cstar" data-i="1">⭐</span><span class="cstar" data-i="2">⭐</span>
+      </div>
+      <div class="over-scores">
+        <div class="over-score">
+          <div class="over-score-label">이번 점수</div>
+          <div class="over-score-value" id="finalScore">0</div>
+        </div>
+        <div class="over-score">
+          <div class="over-score-label">최고 점수</div>
+          <div class="over-score-value over-score-value--best" id="bestScore">0</div>
+        </div>
+      </div>
+      <div class="over-mini-stats">
+        <span class="mini-stat" title="도달 레벨">🧠 <b id="statLevel">Lv.0</b></span>
+        <span class="mini-stat" title="외운 길이">🔗 <b id="statLen">0</b>개</span>
+      </div>
+      <div id="newAchieves" class="new-achieves is-hidden"></div>
+      <button class="fmk-btn big-start" id="btnRetry" type="button">
+        <span aria-hidden="true">🔄</span> 다시하기
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./simon.js"></script>
+</body>
+</html>

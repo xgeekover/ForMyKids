@@ -1,6 +1,6 @@
 // E2E 공통 헬퍼 — 첫 실행의 '누가 놀까요?' 선택 화면을 건너뛰기 위해
 // 활성 프로필이 있는 v2 상태를 페이지 로드 전(localStorage)에 미리 심는다.
-const GAME_IDS = ['memory', 'popnpop', 'dodge', 'maze', 'spot', 'puzzle', 'mathpop', 'frog', 'mole']
+const GAME_IDS = ['memory', 'popnpop', 'dodge', 'maze', 'spot', 'puzzle', 'mathpop', 'frog', 'mole', 'simon']
 
 function blankGames() {
   return Object.fromEntries(GAME_IDS.map((id) => [id, { plays: 0, bestScore: null, bestTimeMs: null, lastPlayed: null, meta: {} }]))

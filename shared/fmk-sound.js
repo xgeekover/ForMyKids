@@ -90,6 +90,10 @@ export function wrong() {
 export function pop() {
   play([{ f: 880, d: 0.09 }], { gain: 0.08 });
 }
+// 단일 음 재생(순서 기억 게임의 패드 음 등) — 주파수/길이 지정
+export function note(freq, dur = 0.32, gain = 0.11) {
+  play([{ f: freq, d: dur }], { gain, type: 'triangle' });
+}
 // 별 획득 — 반짝 상행 2음
 export function star() {
   play([{ f: 1046.5, d: 0.1 }, { f: 1318.5, d: 0.14, t: 0.07 }], { gain: 0.09 });
