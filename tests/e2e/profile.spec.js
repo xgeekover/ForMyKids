@@ -33,7 +33,7 @@ test('프로필 선택: 첫 실행에 "누가 놀까요?" 가 뜨고, 새 친구
   const avatarEmoji = await createViaSelector(page, { name: '서아', avatarIndex: 2, colorIndex: 1 })
 
   // 런처가 보이고 좌상단 아바타에 선택값이 반영된다
-  await expect(page.locator('#cards a.card')).toHaveCount(6)
+  await expect(page.locator('#cards a.card')).toHaveCount(8)
   await expect(page.locator('#profileAvatar')).toHaveText(avatarEmoji)
 
   // 새로고침해도 프로필 유지(선택 화면 다시 안 뜸)

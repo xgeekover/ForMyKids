@@ -279,10 +279,10 @@ assert.equal(getGameStats('spot').bestScore, 120, '최고 점수 max 유지')
 assert.ok(getAchievements().find((a) => a.id === 'spot-detective').unlocked, '힌트 없이 보통 → 돋보기 탐정')
 ok('spot 점수 + 돋보기 탐정 업적(noHintLevel)')
 
-// (o) 업적 총 12종 + 대시보드 6게임 반영
-assert.equal(getTotalAchievements(), 12, '업적 12종')
-assert.equal(getDashboard().perGame.length, 6, '대시보드 6게임')
-ok('업적 12종 / 6게임 대시보드')
+// (o) 업적 총 16종 + 대시보드 8게임 반영
+assert.equal(getTotalAchievements(), 16, '업적 16종')
+assert.equal(getDashboard().perGame.length, 8, '대시보드 8게임')
+ok('업적 16종 / 8게임 대시보드')
 
 // (p) 퍼즐: 난이도별 최단시간 + '퍼즐 마스터'(5단계 이상) 업적
 resetAll()

@@ -8,14 +8,15 @@
        · /api/ (클라우드 동기화) → 캐시 안 함(항상 네트워크; 오프라인이면 fmk-store 큐가 폴백)
    ※ 배포 때 콘텐츠가 바뀌면 CACHE_VERSION 만 올리면 옛 캐시가 깔끔히 교체된다.
    ※ 효과음/BGM 은 mp3 가 아니라 절차적 WebAudio(JS) → JS 번들 캐시로 함께 오프라인 동작. */
-const CACHE_VERSION = 'v8';                    // ← 배포 시 콘텐츠가 바뀌면 이 값을 올린다
+const CACHE_VERSION = 'v9';                    // ← 배포 시 콘텐츠가 바뀌면 이 값을 올린다
 const CACHE = 'fmk-cache-' + CACHE_VERSION;
 
-// 파싱해서 내부 해시 자산까지 캐시할 HTML 셸(런처 + 6게임)
+// 파싱해서 내부 해시 자산까지 캐시할 HTML 셸(런처 + 8게임)
 const HTML_SHELLS = [
   './index.html',
   './games/memory/index.html', './games/popnpop/index.html', './games/dodge/index.html',
   './games/maze/index.html', './games/spot/index.html', './games/puzzle/index.html',
+  './games/mathpop/index.html', './games/frog/index.html',
 ];
 // 고정 이름 정적 자산(없으면 무시). 명화 원격 URL 은 런타임 캐싱.
 const STATIC = [

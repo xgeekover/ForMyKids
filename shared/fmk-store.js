@@ -49,7 +49,7 @@ import { celebrate } from './fmk-confetti.js'; // 칭찬 도장 해금 순간의
 import { enqueue, listQueue, clearQueue, drainQueue } from './fmk-syncqueue.js'; // 여행 모드 오프라인 큐(브라우저 전용·Node no-op)
 
 const KEY = 'fmk:v1';
-export const GAME_IDS = ['memory', 'popnpop', 'dodge', 'maze', 'spot', 'puzzle'];
+export const GAME_IDS = ['memory', 'popnpop', 'dodge', 'maze', 'spot', 'puzzle', 'mathpop', 'frog'];
 const DEFAULT_NAME = '우리 아이'; // 마이그레이션/지연 생성된 기본 프로필 이름
 // v1→v2 마이그레이션 프로필의 '고정' id. 마이그레이션은 getState() 마다 재실행되는데(저장 전까지),
 // 매번 새 난수 id 를 만들면 activeProfileId 가 호출마다 달라진다 → 결정적(고정) id 로 멱등성 보장.
@@ -63,6 +63,8 @@ export const GAMES = {
   maze:    { icon: '🐱', title: '동화책 미로 탈출', scoring: 'time'  }, // 시간형
   spot:    { icon: '🔍', title: '틀린그림찾기', scoring: 'score' },     // 점수형
   puzzle:  { icon: '🧩', title: '조각조각 퍼즐', scoring: 'time'  },    // 시간형
+  mathpop: { icon: '🧮', title: '숫자 풍선 사냥', scoring: 'score' },   // 점수형
+  frog:    { icon: '🐸', title: '개구리 길 건너기', scoring: 'score' }, // 점수형
 };
 
 // 내 프로필(My Avatar) 선택지 — 아바타 이모지 + 테마 컬러(런처/대시보드 --fmk-primary 에 반영)
@@ -95,6 +97,10 @@ export const ACHIEVEMENTS = [
   { id: 'maze-explorer', icon: '🧭', title: '꼬마 탐험가',  color: '#a9e6c6', desc: '도전 미로(9×9)를 탈출했어요!',        test: (s) => ((s.games.maze && s.games.maze.meta.bestLevel) || 0) >= 4 },
   { id: 'spot-detective', icon: '🔍', title: '돋보기 탐정', color: '#ffd6a8', desc: '힌트 없이 보통 이상 틀린그림을 찾았어요!', test: (s) => ((s.games.spot && s.games.spot.meta.noHintLevel) || 0) >= 2 },
   { id: 'puzzle-master', icon: '🧩', title: '퍼즐 마스터',  color: '#c9b6ff', desc: '36조각(5단계) 이상 퍼즐을 완성했어요!', test: (s) => ((s.games.puzzle && s.games.puzzle.meta.bestLevel) || 0) >= 5 },
+  { id: 'mathpop-play', icon: '🧮', title: '숫자 친구',     color: '#bfe6ff', desc: '숫자 풍선 사냥을 해봤어요!',          test: (s) => s.games.mathpop && s.games.mathpop.plays >= 1 },
+  { id: 'mathpop-doctor', icon: '🎓', title: '수학 박사',   color: '#a8d8ff', desc: '섞어 계산(4단계)까지 풀어냈어요!',    test: (s) => ((s.games.mathpop && s.games.mathpop.meta.bestLevel) || 0) >= 4 },
+  { id: 'frog-play',    icon: '🐸', title: '폴짝 친구',     color: '#c8f3c0', desc: '개구리 길 건너기를 해봤어요!',        test: (s) => s.games.frog && s.games.frog.plays >= 1 },
+  { id: 'frog-hero',    icon: '🏡', title: '길 건너 영웅',  color: '#a9e6c6', desc: '강까지 세 개의 길을 건넜어요!',       test: (s) => ((s.games.frog && s.games.frog.meta.bestLevel) || 0) >= 3 },
   { id: 'regular',      icon: '⭐', title: '단골 손님',     color: '#ffb3c9', desc: '모두 합쳐 열 번이나 놀았어요!',       test: (s) => s.totalPlays >= 10 },
 ];
 

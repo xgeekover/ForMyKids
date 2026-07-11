@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#dff3d8" />
+  <title>개구리 길 건너기 🐸</title>
+
+  <!-- 귀여운 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- 플랫폼 공통 Storybook 테마 -->
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <!-- 게임 전용 스타일 -->
+  <link rel="stylesheet" href="frog.css" />
+</head>
+
+<body class="fmk-reset frog-body">
+  <!-- 🏠 홈으로 (플랫폼 메인 런처로) — 좌상단 공통 버튼 -->
+  <a class="fmk-home-btn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
+    <span class="fmk-home-emoji" aria-hidden="true">🏠</span>
+    <span class="fmk-home-text">홈</span>
+  </a>
+
+  <!-- 게임 캔버스 -->
+  <canvas id="game" aria-label="개구리 길 건너기 게임 화면"></canvas>
+
+  <!-- 상단 정보 (하트 · 점수 · 레벨) -->
+  <div id="hud" class="hud" aria-hidden="false">
+    <div class="hud-pill hud-pill--hearts" title="남은 하트">
+      <span id="hearts" class="hud-value">❤️❤️❤️</span>
+    </div>
+    <div class="hud-pill hud-pill--score" title="점수">
+      <span class="hud-icon" aria-hidden="true">⭐</span>
+      <span id="score" class="hud-value">0</span>
+    </div>
+    <div class="hud-pill" title="레벨">
+      <span class="hud-icon" aria-hidden="true">🐸</span>
+      <span id="levelLabel" class="hud-value">Lv.1</span>
+    </div>
+  </div>
+
+  <!-- 우상단: 일시정지 · 소리 -->
+  <div class="corner-btns">
+    <button class="corner-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    <button class="corner-btn is-hidden" id="btnPause" type="button" aria-label="일시정지">⏸️</button>
+  </div>
+
+  <!-- 가상 D-패드 — 화면을 콕 찍으면 앞으로, 쓸어넘겨도 이동해요 -->
+  <div id="dpad" class="dpad" aria-hidden="false">
+    <button class="dpad-btn dpad-up"    id="btnUp"    type="button" aria-label="앞으로 폴짝">⬆️</button>
+    <button class="dpad-btn dpad-left"  id="btnLeft"  type="button" aria-label="왼쪽으로 폴짝">⬅️</button>
+    <button class="dpad-btn dpad-right" id="btnRight" type="button" aria-label="오른쪽으로 폴짝">➡️</button>
+    <button class="dpad-btn dpad-down"  id="btnDown"  type="button" aria-label="뒤로 폴짝">⬇️</button>
+  </div>
+
+  <!-- 카운트다운 (3 · 2 · 1 · 폴짝!) -->
+  <div id="countdown" class="countdown is-hidden" aria-hidden="true">
+    <span id="countNum" class="count-num">3</span>
+  </div>
+
+  <!-- 시작 화면 -->
+  <div id="startScreen" class="screen is-open">
+    <div class="screen-card">
+      <div class="screen-emoji floaty-emoji" aria-hidden="true">🐸</div>
+      <h1 class="screen-title">개구리 길 건너기</h1>
+      <div class="start-best" id="startBestWrap">
+        <span aria-hidden="true">🏅</span> 최고 점수 <b id="startBest">0</b>점
+      </div>
+      <div class="how-to" aria-hidden="false">
+        <div class="how-row"><span class="how-keys">👆 ⬆️</span><span class="how-text">콕 찍거나 쓸어서 폴짝폴짝</span></div>
+        <div class="how-row"><span class="how-avoid">🚗 🚌</span><span class="how-text">자동차는 피해요!</span></div>
+        <div class="how-row"><span class="how-get">🪵</span><span class="how-text">강에서는 통나무에 올라타요</span></div>
+        <div class="how-row"><span class="how-get">🪰</span><span class="how-text">파리를 먹으면 보너스!</span></div>
+      </div>
+      <button class="fmk-btn fmk-btn--mint big-start" id="btnStart" type="button">
+        <span aria-hidden="true">🎮</span> 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 일시정지 화면 -->
+  <div id="pauseScreen" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" aria-hidden="true">🍃</div>
+      <h2 class="screen-title">잠깐 쉬는 중</h2>
+      <p class="over-msg">준비되면 다시 폴짝! 🐸</p>
+      <div class="btn-col">
+        <button class="fmk-btn fmk-btn--mint big-start" id="btnResume" type="button">
+          <span aria-hidden="true">▶️</span> 계속하기
+        </button>
+        <button class="fmk-btn big-start" id="btnRestart" type="button">
+          <span aria-hidden="true">🔄</span> 처음부터
+        </button>
+        <a class="fmk-btn fmk-btn--sky big-start" href="../../index.html">
+          <span aria-hidden="true">🏠</span> 홈으로
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 화면 -->
+  <div id="overScreen" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" id="overEmoji" aria-hidden="true">💫</div>
+      <div id="newRecord" class="new-record is-hidden">🎉 신기록!</div>
+      <h2 class="screen-title screen-title--over" id="overTitle">아차차!</h2>
+      <p class="over-msg">다시 도전해서<br/>더 멀리 건너가 볼까? 🐸✨</p>
+      <div class="over-scores">
+        <div class="over-score">
+          <div class="over-score-label">이번 점수</div>
+          <div class="over-score-value" id="finalScore">0</div>
+        </div>
+        <div class="over-score">
+          <div class="over-score-label">최고 점수</div>
+          <div class="over-score-value over-score-value--best" id="bestScore">0</div>
+        </div>
+      </div>
+      <div class="over-mini-stats">
+        <span class="mini-stat" title="건넌 길">🏁 <b id="statLevel">0</b>개</span>
+        <span class="mini-stat" title="먹은 파리">🪰 <b id="statFlies">0</b></span>
+      </div>
+      <!-- 이번 판에 새로 딴 칭찬 도장(업적) -->
+      <div id="newAchieves" class="new-achieves is-hidden"></div>
+      <button class="fmk-btn big-start" id="btnRetry" type="button">
+        <span aria-hidden="true">🔄</span> 다시하기
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./frog.js"></script>
+</body>
+</html>

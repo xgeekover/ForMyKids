@@ -5,20 +5,20 @@ import { seedActiveProfile } from './seed.js'
 
 test.beforeEach(async ({ page }) => { await seedActiveProfile(page) })
 
-test('런처: 6개 게임 카드가 모두 보인다', async ({ page }) => {
+test('런처: 8개 게임 카드가 모두 보인다', async ({ page }) => {
   await page.goto('/')
 
   const cards = page.locator('#cards a.card')
-  await expect(cards).toHaveCount(6)
+  await expect(cards).toHaveCount(8)
 
-  // 6개 게임 타이틀이 모두 노출되는지(games.config.js 레지스트리 기준)
-  const titles = ['짝꿍 친구 찾기', '풍선 터트리기', '우주선 똥 피하기', '동화책 미로 탈출', '틀린그림찾기', '조각조각 퍼즐']
+  // 8개 게임 타이틀이 모두 노출되는지(games.config.js 레지스트리 기준)
+  const titles = ['짝꿍 친구 찾기', '풍선 터트리기', '우주선 똥 피하기', '숫자 풍선 사냥', '개구리 길 건너기', '동화책 미로 탈출', '틀린그림찾기', '조각조각 퍼즐']
   for (const t of titles) {
     await expect(page.locator('#cards')).toContainText(t)
   }
 
   // 각 카드는 게임 페이지로 가는 링크를 가진다
-  for (const id of ['memory', 'popnpop', 'dodge', 'maze', 'spot', 'puzzle']) {
+  for (const id of ['memory', 'popnpop', 'dodge', 'mathpop', 'frog', 'maze', 'spot', 'puzzle']) {
     await expect(page.locator(`#cards a.card[href="games/${id}/index.html"]`)).toHaveCount(1)
   }
 
