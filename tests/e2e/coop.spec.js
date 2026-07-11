@@ -59,3 +59,32 @@ test('혼자 모드: 메모리 HUD 는 기존(횟수/시간/짝) 그대로 — C
   await expect(page.locator('.hud-stats')).toBeVisible() // 기존 HUD
   await expect(page.locator('.coop-turns')).toHaveCount(0) // Co-op HUD 없음
 })
+
+test('같이 하기: 두더지 잡기가 분할 대결 화면(두 아이 이름·보드 2개)을 보여준다', async ({ page }) => {
+  await seed(page, { active: A.id, coop: ['e2e-a', 'e2e-b'] })
+  await page.goto('/games/mole/index.html')
+
+  // 시작 화면에 대결 배지(두 아이 이름)
+  await expect(page.locator('#coopBadge')).toBeVisible()
+  await expect(page.locator('#coopBadge')).toContainText('아롱')
+  await expect(page.locator('#coopBadge')).toContainText('다롱')
+
+  // 시작하면 분할 보드 2개(각 9구멍) + 각자 점수 칩
+  await page.locator('#btnStart').click()
+  await expect(page.locator('#coopZone')).toBeVisible()
+  await expect(page.locator('#soloZone')).toBeHidden()
+  await expect(page.locator('#boardP1 .hole')).toHaveCount(9)
+  await expect(page.locator('#boardP2 .hole')).toHaveCount(9)
+  await expect(page.locator('#p1Chip')).toContainText('아롱')
+  await expect(page.locator('#p2Chip')).toContainText('다롱')
+})
+
+test('혼자 모드: 두더지 잡기는 보드 1개 + 기존 HUD — 대결 UI 미표시', async ({ page }) => {
+  await seed(page, { active: A.id }) // coop 없음(단일 격리)
+  await page.goto('/games/mole/index.html')
+  await expect(page.locator('#coopBadge')).toBeHidden()
+  await page.locator('#btnStart').click()
+  await expect(page.locator('#soloZone')).toBeVisible()
+  await expect(page.locator('#coopZone')).toBeHidden()
+  await expect(page.locator('#boardSolo .hole')).toHaveCount(9)
+})

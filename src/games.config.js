@@ -63,6 +63,15 @@ export const GAMES = [
     path: 'games/frog/index.html',
   },
   {
+    id: 'mole',
+    title: '두더지 잡기',
+    sub: '혼자서도, 둘이 대결도 콕콕!',
+    icon: '🔨',
+    floaters: ['🐹', '👑', '🦔'],
+    c1: '#f4ecd8', c2: '#e2c89a', ink: '#7a5a2e',
+    path: 'games/mole/index.html',
+  },
+  {
     id: 'maze',
     title: '동화책 미로 탈출',
     sub: '고양이를 생선까지 데려가요',

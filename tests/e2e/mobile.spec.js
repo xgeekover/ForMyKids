@@ -13,7 +13,7 @@ const hOverflow = (page) => page.evaluate(() => {
 test('@mobile 런처: 가로 오버플로 없음 + 코너 버튼 터치타깃 ≥48px', async ({ page }) => {
   await seedActiveProfile(page)
   await page.goto('/')
-  await expect(page.locator('#cards a.card')).toHaveCount(8)
+  await expect(page.locator('#cards a.card')).toHaveCount(9)
   expect(await hOverflow(page)).toBeLessThanOrEqual(2)
   for (const sel of ['#profileBtn', '#settingsBtn', '#parentsChip']) {
     const b = await page.locator(sel).boundingBox()
@@ -34,12 +34,12 @@ test('@mobile 설치 버튼 터치타깃 ≥48px', async ({ page }) => {
   expect(b.height).toBeGreaterThanOrEqual(47.5)
 })
 
-test('@mobile 게임 8종: 가로 오버플로 없이 로드된다', async ({ page }) => {
+test('@mobile 게임 9종: 가로 오버플로 없이 로드된다', async ({ page }) => {
   await seedActiveProfile(page) // addInitScript → 이후 모든 goto 에 활성 프로필 주입
   for (const path of [
     'games/puzzle/index.html', 'games/maze/index.html', 'games/dodge/index.html',
     'games/spot/index.html', 'games/memory/index.html', 'games/popnpop/index.html',
-    'games/mathpop/index.html', 'games/frog/index.html',
+    'games/mathpop/index.html', 'games/frog/index.html', 'games/mole/index.html',
   ]) {
     await page.goto('/' + path)
     await page.waitForLoadState('load')

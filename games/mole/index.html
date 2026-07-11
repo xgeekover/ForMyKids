@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4ecd8" />
+  <title>두더지 잡기 🐹</title>
+
+  <!-- 귀여운 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gaegu:wght@400;700&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- 플랫폼 공통 Storybook 테마 -->
+  <link rel="stylesheet" href="../../shared/theme.css" />
+  <!-- 게임 전용 스타일 -->
+  <link rel="stylesheet" href="mole.css" />
+</head>
+
+<body class="fmk-reset mole-body">
+  <!-- 🏠 홈으로 (플랫폼 메인 런처로) — 좌상단 공통 버튼 -->
+  <a class="fmk-home-btn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
+    <span class="fmk-home-emoji" aria-hidden="true">🏠</span>
+    <span class="fmk-home-text">홈</span>
+  </a>
+
+  <!-- 우상단: 일시정지 · 소리 -->
+  <div class="corner-btns">
+    <button class="corner-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    <button class="corner-btn is-hidden" id="btnPause" type="button" aria-label="일시정지">⏸️</button>
+  </div>
+
+  <!-- 상단 정보 (혼자 하기: 시간 · 점수 · 콤보) -->
+  <div id="hud" class="hud is-hidden" aria-hidden="true">
+    <div class="hud-pill hud-pill--time" title="남은 시간">
+      <span class="hud-icon" aria-hidden="true">⏱️</span>
+      <span id="timeVal" class="hud-value">60</span>
+      <span class="time-bar" aria-hidden="true"><span id="timeFill" class="time-fill"></span></span>
+    </div>
+    <div class="hud-pill hud-pill--score" title="점수">
+      <span class="hud-icon" aria-hidden="true">⭐</span>
+      <span id="score" class="hud-value">0</span>
+    </div>
+    <div class="hud-pill hud-pill--combo is-hidden" id="comboPill" title="연속 잡기">
+      <span class="hud-icon" aria-hidden="true">🔥</span>
+      <span id="comboVal" class="hud-value">x2</span>
+    </div>
+  </div>
+
+  <!-- 혼자 하기 보드 -->
+  <main id="soloZone" class="solo-zone is-hidden" aria-label="두더지 잡기 보드">
+    <div id="boardSolo" class="board"></div>
+  </main>
+
+  <!-- 같이 하기(대결) — 위(P2, 180° 회전) / 가운데 타이머 / 아래(P1) -->
+  <main id="coopZone" class="coop-zone is-hidden" aria-label="둘이서 두더지 대결">
+    <section class="coop-half coop-half--top" aria-label="위 친구 보드">
+      <div class="coop-chip" id="p2Chip">
+        <span class="cc-avatar" id="p2Avatar">🐰</span>
+        <span class="cc-name" id="p2Name">친구</span>
+        <span class="cc-score" id="p2Score">0</span>
+        <span class="cc-combo is-hidden" id="p2Combo">🔥x2</span>
+      </div>
+      <div id="boardP2" class="board board--mini"></div>
+    </section>
+
+    <div class="coop-divider" aria-hidden="true">
+      <span class="cd-time" id="coopTime2">60</span>
+      <span class="cd-bar"><span id="coopTimeFill" class="time-fill"></span></span>
+      <span class="cd-time" id="coopTime1">60</span>
+    </div>
+
+    <section class="coop-half coop-half--bottom" aria-label="아래 친구 보드">
+      <div id="boardP1" class="board board--mini"></div>
+      <div class="coop-chip" id="p1Chip">
+        <span class="cc-avatar" id="p1Avatar">🐶</span>
+        <span class="cc-name" id="p1Name">나</span>
+        <span class="cc-score" id="p1Score">0</span>
+        <span class="cc-combo is-hidden" id="p1Combo">🔥x2</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 카운트다운 (3 · 2 · 1 · 쾅!) -->
+  <div id="countdown" class="countdown is-hidden" aria-hidden="true">
+    <span id="countNum" class="count-num">3</span>
+  </div>
+
+  <!-- 시작 화면 -->
+  <div id="startScreen" class="screen is-open">
+    <div class="screen-card">
+      <div class="screen-emoji floaty-emoji" aria-hidden="true">🐹</div>
+      <h1 class="screen-title">두더지 잡기</h1>
+      <div class="coop-badge is-hidden" id="coopBadge">
+        <span id="coopBadgeA">🐶 아롱</span>
+        <span class="vs">🆚</span>
+        <span id="coopBadgeB">🐰 다롱</span>
+      </div>
+      <div class="start-best" id="startBestWrap">
+        <span aria-hidden="true">🏅</span> 최고 점수 <b id="startBest">0</b>점
+      </div>
+      <div class="how-to" aria-hidden="false">
+        <div class="how-row"><span class="how-get">🐹</span><span class="how-text">두더지가 나오면 콕! 잡아요</span></div>
+        <div class="how-row"><span class="how-get">👑</span><span class="how-text">왕관 쓴 황금 두더지는 30점!</span></div>
+        <div class="how-row"><span class="how-avoid">🦔</span><span class="how-text">뾰족한 고슴도치는 잡으면 안 돼요</span></div>
+        <div class="how-row" id="howCoop"><span class="how-keys">⏱️</span><span class="how-text">60초 동안 누가 많이 잡나!</span></div>
+      </div>
+      <button class="fmk-btn fmk-btn--mint big-start" id="btnStart" type="button">
+        <span aria-hidden="true">🎮</span> 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 일시정지 화면 -->
+  <div id="pauseScreen" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" aria-hidden="true">🕳️</div>
+      <h2 class="screen-title">잠깐 쉬는 중</h2>
+      <p class="over-msg">두더지들도 쉬고 있어요 😴</p>
+      <div class="btn-col">
+        <button class="fmk-btn fmk-btn--mint big-start" id="btnResume" type="button">
+          <span aria-hidden="true">▶️</span> 계속하기
+        </button>
+        <button class="fmk-btn big-start" id="btnRestart" type="button">
+          <span aria-hidden="true">🔄</span> 처음부터
+        </button>
+        <a class="fmk-btn fmk-btn--sky big-start" href="../../index.html">
+          <span aria-hidden="true">🏠</span> 홈으로
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 끝 화면(혼자 하기) -->
+  <div id="endSolo" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" id="soloEmoji" aria-hidden="true">🎉</div>
+      <div id="newRecord" class="new-record is-hidden">🎉 신기록!</div>
+      <h2 class="screen-title">참 잘했어요!</h2>
+      <div class="clear-stars" id="clearStars" aria-label="받은 별">
+        <span class="cstar" data-i="0">⭐</span><span class="cstar" data-i="1">⭐</span><span class="cstar" data-i="2">⭐</span>
+      </div>
+      <div class="over-scores">
+        <div class="over-score">
+          <div class="over-score-label">이번 점수</div>
+          <div class="over-score-value" id="finalScore">0</div>
+        </div>
+        <div class="over-score">
+          <div class="over-score-label">최고 점수</div>
+          <div class="over-score-value over-score-value--best" id="bestScore">0</div>
+        </div>
+      </div>
+      <div class="over-mini-stats">
+        <span class="mini-stat" title="잡은 두더지">🐹 <b id="statHits">0</b></span>
+        <span class="mini-stat" title="황금 두더지">👑 <b id="statGold">0</b></span>
+        <span class="mini-stat" title="최대 콤보">🔥 <b id="statCombo">x0</b></span>
+      </div>
+      <div id="newAchieves" class="new-achieves is-hidden"></div>
+      <button class="fmk-btn big-start" id="btnRetry" type="button">
+        <span aria-hidden="true">🔄</span> 다시하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 끝 화면(같이 하기 대결) -->
+  <div id="endCoop" class="screen">
+    <div class="screen-card">
+      <div class="screen-emoji" id="winnerEmoji" aria-hidden="true">🏆</div>
+      <h2 class="screen-title" id="coopEndTitle">누가 이겼을까?</h2>
+      <div class="coop-result">
+        <div class="cr-player" id="crA">
+          <span class="cr-avatar" id="crAAvatar">🐶</span>
+          <span class="cr-name" id="crAName">아롱</span>
+          <span class="cr-score" id="crAScore">0</span>
+        </div>
+        <div class="cr-player" id="crB">
+          <span class="cr-avatar" id="crBAvatar">🐰</span>
+          <span class="cr-name" id="crBName">다롱</span>
+          <span class="cr-score" id="crBScore">0</span>
+        </div>
+      </div>
+      <div id="coopAchieves" class="new-achieves is-hidden"></div>
+      <button class="fmk-btn big-start" id="btnRetryCoop" type="button">
+        <span aria-hidden="true">🔄</span> 한 판 더!
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./mole.js"></script>
+</body>
+</html>
