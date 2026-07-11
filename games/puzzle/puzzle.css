@@ -49,6 +49,8 @@
 
 /* 미리보기 토글 버튼 */
 .hud-pill--btn {
+  min-height: 48px;
+  min-width: 64px;
   border: none;
   cursor: pointer;
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
@@ -99,8 +101,9 @@
 /* 슬롯 격자(옅은 외곽선) */
 .board-slots { position: absolute; inset: 0; pointer-events: none; }
 .slot {
+  /* (대비 상향은 아래 box-shadow 재정의로) */
   position: absolute;
-  box-shadow: inset 0 0 0 1px rgba(150, 120, 200, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(150, 120, 200, 0.3);
 }
 
 /* 트레이 안내 문구 */
@@ -135,7 +138,13 @@
   will-change: transform;
   transition: box-shadow 0.12s ease;
 }
+.piece:not(.is-placed)::after {
+  content: '';
+  position: absolute;
+  inset: -10px; /* 레이아웃 변화 없이 터치 히트 영역 +20px(작은 조각 잡기 쉬움) */
+}
 .piece.is-dragging {
+  scale: 1.08;
   cursor: grabbing;
   box-shadow: 0 12px 26px rgba(120, 90, 140, 0.45), inset 0 0 0 2px rgba(255, 255, 255, 0.7);
   filter: brightness(1.04);
@@ -430,4 +439,79 @@
   /* 스냅/스냅백도 즉시 이동(모션 줄이기) — 더 높은 특이도라 명시적으로 덮어쓴다 */
   .piece.snap-in, .piece.snap-back { transition-duration: 0.01ms !important; }
   .board-preview { transition-duration: 0.01ms; }
+}
+
+
+/* ---------- 응원 팝(25/50/75%·마지막 조각) ---------- */
+.cheer-pop {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  z-index: 500;
+  pointer-events: none;
+  font-family: var(--fmk-font);
+  font-size: clamp(1.3rem, 5.6vw, 2rem);
+  font-weight: 700;
+  color: #8a5cc7;
+  text-shadow: 0 2px 0 #fff, 0 4px 10px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  animation: cheer-rise 1.4s ease-out forwards;
+}
+@keyframes cheer-rise {
+  0%   { opacity: 0; transform: translate(-50%, -30%) scale(0.7); }
+  18%  { opacity: 1; transform: translate(-50%, -55%) scale(1.08); }
+  75%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -120%) scale(1); }
+}
+
+/* 마지막 한 조각: 두근두근 펄스 */
+.piece.is-last:not(.is-placed) {
+  animation: last-pulse 0.9s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgba(255, 210, 60, 0.85), 0 10px 22px rgba(150, 110, 60, 0.35);
+}
+@keyframes last-pulse {
+  0%, 100% { scale: 1; }
+  50%      { scale: 1.07; }
+}
+
+/* 📸 사진 가져오기 실패 시 도리도리 */
+.level-btn.is-error { animation: btn-no 0.5s ease; }
+@keyframes btn-no {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-7px); }
+  55% { transform: translateX(7px); }
+  80% { transform: translateX(-3px); }
+}
+
+/* ---------- 우상단 코너 버튼 (소리) — 오버레이 위에서도 접근 가능 ---------- */
+.corner-btns {
+  position: fixed;
+  top: max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px));
+  right: max(clamp(10px, 3vw, 16px), env(safe-area-inset-right, 0px));
+  z-index: 9100;
+  display: flex;
+  gap: 8px;
+}
+.corner-btn {
+  width: clamp(48px, 12vw, 56px);
+  height: clamp(48px, 12vw, 56px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(10px) saturate(1.5);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: 0 8px 20px rgba(150, 110, 160, 0.18);
+  font-size: clamp(1.3rem, 5vw, 1.6rem);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  transition: transform 0.12s ease;
+}
+.corner-btn:hover { transform: scale(1.08); }
+.corner-btn:active { transform: scale(0.92); }
+.corner-btn:focus-visible { outline: none; box-shadow: 0 8px 20px rgba(150, 110, 160, 0.18), 0 0 0 4px rgba(255, 190, 120, 0.55); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cheer-pop, .piece.is-last:not(.is-placed), .level-btn.is-error { animation: none !important; }
+  .screen.is-open { animation: none !important; }
 }

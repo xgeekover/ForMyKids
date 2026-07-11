@@ -80,6 +80,12 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   let combo = 0;
   let maxCombo = 0;
   let hintUsed = false;
+  let hintLeft = 3;          // 판당 힌트 3회(스팸 방지 + '아껴 쓰는' 재미)
+  let hintCoolUntil = 0;     // 힌트 쿨다운(마커 수명과 동일)
+  let wrongTaps = 0;         // 퍼펙트(한 번도 안 틀림) 보너스 판정
+  let roundSeq = 0;          // 낡은 이미지 콜백이 다음 라운드를 덮어쓰지 않게 하는 토큰
+  let probeTimer = 0;
+  let lastBeepSec = -1;      // 마지막 10초 두근두근 틱 사운드
   let ticking = false;
   let lastTick = 0;
   let ended = false;
@@ -190,12 +196,48 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     ctx.restore();
   }
 
+  // 변형 자리 주변 표본(중심+상하좌우)의 평균 채도/평탄도 — '안 보이는 변형' 감지용.
+  // getImageData 실패(taint 등) 시 null → 기존 동작 유지.
+  function regionStats(ctx, cx, cy, R, dpr) {
+    try {
+      const pts = [[0, 0], [-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]];
+      const cols = [];
+      for (const [ox, oy] of pts) {
+        const x = Math.max(0, Math.round((cx + ox * R) * dpr));
+        const y = Math.max(0, Math.round((cy + oy * R) * dpr));
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        cols.push([d[0], d[1], d[2]]);
+      }
+      let sat = 0;
+      for (const c of cols) sat += (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2])) / 255;
+      sat /= cols.length;
+      const mean = [0, 1, 2].map((i) => cols.reduce((s, c) => s + c[i], 0) / cols.length);
+      let flat = 0;
+      for (const c of cols) flat += Math.abs(c[0] - mean[0]) + Math.abs(c[1] - mean[1]) + Math.abs(c[2] - mean[2]);
+      flat /= cols.length * 3 * 255;
+      return { sat, flat };
+    } catch (e) { return null; }
+  }
+  const DECAL_KINDS = ['bird', 'cloud', 'leaf', 'star'];
+
   // ---------- B 캔버스에 자연스러운 변형 적용 ----------
   function applyDiffs(ctx, W, H, dpr) {
     const minWH = Math.min(W, H);
     for (const d of diffs) {
       const cx = d.cx * W, cy = d.cy * H, R = d.r * minWH;
-      if (d.kind === 'hueshift') {
+      // '보이지 않는 정답' 방지: 무채색 영역의 hueshift(색조 회전 무효) /
+      // 평탄한 영역의 flip(반전해도 동일)은 항상 눈에 보이는 decal 로 강제 치환
+      let kind = d.kind;
+      if (kind === 'hueshift' || kind === 'flip') {
+        const st = regionStats(ctx, cx, cy, R, dpr || 1);
+        if (st && ((kind === 'hueshift' && st.sat < 0.12) || (kind === 'flip' && st.flat < 0.035))) {
+          kind = 'decal';
+          if (!d.decal) d.decal = DECAL_KINDS[(d.id || 0) % DECAL_KINDS.length];
+        }
+      }
+      if (kind === 'decal' && d.kind !== 'decal') {
+        drawDecal(ctx, d.decal, cx, cy, R, avgBrightness(ctx, cx, cy, dpr || 1));
+      } else if (d.kind === 'hueshift') {
         // 색조만 자연스럽게 변경(명암/디테일 유지) + 경계 페더링
         featherComposite(ctx, W, H, cx, cy, R, dpr, (t) => {
           if ('filter' in t) { t.filter = 'hue-rotate(' + d.hue + 'deg) saturate(1.2)'; drawScene(t, W, H); t.filter = 'none'; }
@@ -283,16 +325,31 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       combo += 1;
       maxCombo = Math.max(maxCombo, combo);
       markFound(d);
-      sfx.correct();
+      // 콤보 도레미: 연속으로 찾을수록 음이 올라간다(귀로도 손맛)
+      try {
+        if (combo >= 2) sfx.note(523.25 * Math.pow(2, Math.min(combo, 8) / 12), 0.2, 0.09);
+        else sfx.correct();
+      } catch (e) {}
       updateHud();
-      if (combo >= 2) showToast('🔥 ' + combo + ' 콤보!', 'combo');
+      const remaining = diffs.length - foundSet.size;
+      if (remaining === 1) showToast('마지막 하나! 어디 있을까? 👀', 'hint', 1.6);
+      else if (combo >= 2) showToast('🔥 ' + combo + ' 콤보!', 'combo');
       else showToast(choice(['좋아! 👍', '찾았다! ⭕', '예리해! 👀']), 'good');
       if (foundSet.size >= diffs.length) win();
     } else {
       combo = 0;
+      wrongTaps += 1;
       sfx.wrong();
       updateHud();
       shakeStage(stage);
+      // 따뜻해/차가워: 가장 가까운 미발견 정답까지의 거리로 살짝 힌트 — 막찍기가 '탐색'이 된다
+      let near = Infinity;
+      for (const dd of diffs) {
+        if (foundSet.has(dd.id)) continue;
+        near = Math.min(near, Math.hypot(tx - dd.cx, ty - dd.cy));
+      }
+      if (near < 0.16) showToast('앗! 아주 가까워 🔥', 'good');
+      else if (near < 0.3) showToast('근처야, 따뜻해 🌡️', 'hint');
     }
   }
   function shakeStage(stage) {
@@ -319,13 +376,21 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     const timer = setTimeout(finish, 600); // animationend 누락 대비 안전 폴백(리스너 확실히 정리)
   }
 
-  // ---------- 힌트 ----------
+  // ---------- 힌트 (판당 3회 + 쿨다운 — 연타로 자동 클리어되는 것 방지) ----------
+  function hintLabel() {
+    const span = btnHint.querySelector('.hud-value');
+    if (span) span.textContent = hintLeft > 0 ? '힌트 ' + hintLeft : '힌트 끝';
+  }
   function useHint() {
     if (state !== 'playing') return;
+    if (hintLeft <= 0 || performance.now() < hintCoolUntil) return;
     const remaining = diffs.filter((d) => !foundSet.has(d.id));
     if (!remaining.length) return;
     hintUsed = true;
-    btnHint.classList.add('is-used');
+    hintLeft -= 1;
+    hintCoolUntil = performance.now() + 2200; // 마커 수명과 동일
+    btnHint.classList.toggle('is-used', hintLeft <= 0);
+    hintLabel();
     const d = choice(remaining);
     const m1 = placeMark(marksA, d.cx, d.cy, 'is-hint');
     const m2 = placeMark(marksB, d.cx, d.cy, 'is-hint');
@@ -358,10 +423,21 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     dt = Math.min(dt, 0.25);
 
     if (state === 'playing') {
+      // 스크린타임 잠금 중엔 카운트다운 정지(조작 불가능한 실패가 기록되지 않게)
+      if (document.getElementById('fmk-screentime-lock')) {
+        requestAnimationFrame(tick);
+        return;
+      }
       timeLeft -= dt;
       if (timeLeft <= 0) { timeLeft = 0; updateHud(); timeUp(); return; }
       timeValue.textContent = Math.ceil(timeLeft);
       timePill.classList.toggle('is-low', timeLeft <= 10);
+      // 마지막 10초 두근두근: 초가 바뀔 때마다 낮은 틱 — 귀로도 시간 압박을 느끼게
+      const sec = Math.ceil(timeLeft);
+      if (timeLeft <= 10 && sec !== lastBeepSec) {
+        lastBeepSec = sec;
+        try { sfx.note(220, 0.07, 0.05); } catch (e) {}
+      }
     }
     if (toastTimer > 0) {
       toastTimer -= dt;
@@ -375,7 +451,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     const timeBonus = Math.round(timeLeft) * 10;
     const comboBonus = maxCombo * 15;
     const clearBonus = (foundSet.size >= diffs.length) ? 50 : 0;
-    return Math.max(0, timeBonus + comboBonus + clearBonus);
+    const perfectBonus = (clearBonus && wrongTaps === 0) ? 80 : 0; // 한 번도 안 틀리면 💯
+    return Math.max(0, timeBonus + comboBonus + clearBonus + perfectBonus);
   }
 
   // ---------- 라운드 시작 ----------
@@ -383,8 +460,10 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     diff = DIFFS[levelKey] || DIFFS[1];
     lastLevel = diff.level;
     combo = 0; maxCombo = 0; hintUsed = false; ended = false;
+    wrongTaps = 0; hintLeft = 3; hintCoolUntil = 0; lastBeepSec = -1;
     timeLeft = diff.time;
     btnHint.classList.remove('is-used');
+    hintLabel();
     foundSet = new Set();
     markedIds = new Set(); // 새 라운드 → 마커 그림 기록 초기화
     clearMarks();
@@ -396,19 +475,22 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     buildFallbackObjects(spec, diffs); // 로드 실패 대비 폴백 장면(모든 변형이 보이도록 중심 오브젝트 포함)
 
     // 이미지 로드(crossOrigin 미설정 — drawImage 표시만 하므로 taint 무관). 실패/지연 시 폴백.
+    // 라운드 토큰: 이전 라운드의 늦은 onload/타임아웃이 현재 라운드 장면을 바꿔치기하지 못하게.
     loadedImg = null;
     imgAspect = 1;
+    const myRound = ++roundSeq;
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = 0; }
     let done = false;
     const probe = new Image();
     const finish = (img) => {
-      if (done) return; done = true;
+      if (done || myRound !== roundSeq) return; done = true;
       loadedImg = img;
       imgAspect = img && img.naturalWidth ? (img.naturalWidth / img.naturalHeight) : 1;
       render();
     };
     probe.onload = () => finish(probe.naturalWidth > 0 ? probe : null);
     probe.onerror = () => finish(null);
-    window.setTimeout(() => finish(null), 6000);
+    probeTimer = window.setTimeout(() => finish(null), 6000);
     probe.src = _customSpotUrl || spec.src; // 커스텀 사진 우선
 
     startScreen.classList.remove('is-open');
@@ -439,9 +521,9 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     const res = recordPlay('spot', payload);
     if (diff.level >= 3) sfx.fanfare(); else sfx.win();
 
-    overEmoji.textContent = hintUsed ? '🎉' : (diff.level >= 2 ? '🏆' : '🌟');
+    overEmoji.textContent = wrongTaps === 0 ? '💯' : hintUsed ? '🎉' : (diff.level >= 2 ? '🏆' : '🌟');
     overTitle.textContent = '우와! 다 찾았다!';
-    overMsg.innerHTML = '대단한 눈썰미야! 🔍✨';
+    overMsg.innerHTML = wrongTaps === 0 ? '한 번도 안 틀렸어! 💯✨' : '대단한 눈썰미야! 🔍✨';
     showResult(score, res && res.newlyUnlocked);
     celebrate(); // 성공! 화면 전체 폭죽 — 시간초과(timeUp)에는 호출하지 않음
     const award = awardPassportStamp(); if (award) dropStamp(award); // 여권 스탬프 '쾅!'
@@ -457,7 +539,19 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     overEmoji.textContent = '⏰';
     overTitle.textContent = '시간 초과!';
     overMsg.innerHTML = '다시 해볼까? 거의 다 왔어! 💪';
-    showResult(score, res && res.newlyUnlocked);
+
+    // 못 찾은 정답을 1.8초간 보여주고 결과 화면 — '아, 저기였구나!' 학습 피드백
+    const missed = diffs.filter((d) => !foundSet.has(d.id));
+    if (missed.length) {
+      for (const d of missed) {
+        placeMark(marksA, d.cx, d.cy, 'is-missed');
+        placeMark(marksB, d.cx, d.cy, 'is-missed');
+      }
+      showToast('여기가 달랐어! 다음엔 찾을 수 있어 👀', 'hint', 1.8);
+      window.setTimeout(() => showResult(score, res && res.newlyUnlocked), 1800);
+    } else {
+      showResult(score, res && res.newlyUnlocked);
+    }
   }
 
   function showResult(score, newlyUnlocked) {
@@ -520,8 +614,28 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
         onError: () => {}, // 취소/실패 → 무시
       });
     });
-    // 언마운트(페이지 이탈) 시 카메라 사진 objectURL 해제(메모리 누수 방지)
-    window.addEventListener('pagehide', () => { if (_customSpotPhoto) { try { _customSpotPhoto.revoke() } catch (e) {} _customSpotPhoto = null; _customSpotUrl = null; } });
+    // 언마운트(페이지 이탈) 시 카메라 사진 objectURL 해제(메모리 누수 방지).
+    // bfcache 진입(persisted)일 땐 유지 — 뒤로가기로 돌아왔을 때 '✓ 사진'이 살아 있게.
+    window.addEventListener('pagehide', (e) => {
+      if (e && e.persisted) return;
+      if (_customSpotPhoto) { try { _customSpotPhoto.revoke() } catch (err) {} _customSpotPhoto = null; _customSpotUrl = null; }
+    });
+    // bfcache 복귀 시 UI 를 실제 사진 상태와 동기화(유령 '✓' 방지)
+    window.addEventListener('pageshow', (e) => {
+      if (e && e.persisted && !_customSpotUrl && photoSpotState) {
+        photoSpotState.textContent = '사진 고르기';
+        if (btnPhotoSpot) btnPhotoSpot.classList.remove('is-used');
+      }
+    });
+
+    // 소리 켜기/끄기(플랫폼 공통 코너 버튼)
+    const btnMute = document.getElementById('btnMute');
+    const refreshMuteIcon = () => {
+      const m = (() => { try { return sfx.isMuted(); } catch (e) { return false; } })();
+      if (btnMute) { btnMute.textContent = m ? '🔇' : '🔊'; btnMute.setAttribute('aria-label', m ? '소리 켜기' : '소리 끄기'); }
+    };
+    refreshMuteIcon();
+    if (btnMute) btnMute.addEventListener('click', () => { try { sfx.toggleMute(); } catch (e) {} refreshMuteIcon(); });
 
     stageA.addEventListener('pointerdown', onStageTap);
     stageB.addEventListener('pointerdown', onStageTap);

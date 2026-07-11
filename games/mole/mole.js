@@ -131,7 +131,13 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   function whack(b, hole) {
     if (state !== 'playing') return;
     const a = b.active.get(hole);
-    if (!a || a.bonked) return;
+    if (!a || a.bonked) {
+      // 빈 구멍: 살짝 '콕' 피드백(고장으로 오해하지 않게)
+      const hEl = b.holes[hole];
+      hEl.classList.remove('is-poke'); void hEl.offsetWidth; hEl.classList.add('is-poke');
+      try { sfx.note(180, 0.05, 0.035); } catch (e) {}
+      return;
+    }
     a.bonked = true;
     const hEl = b.holes[hole];
 
@@ -445,11 +451,18 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     btnRestart.addEventListener('click', startRound);
     btnPause.addEventListener('click', () => { if (state === 'paused') resumeGame(); else pauseGame(); });
     btnMute.addEventListener('click', () => { try { sfx.toggleMute(); } catch (e) {} refreshMuteIcon(); });
+    // 플레이 중 🏠 오탭 → 판이 날아가지 않게 일시정지 화면으로 한 단계
+    const homeBtn = document.querySelector('.fmk-home-btn');
+    if (homeBtn) homeBtn.addEventListener('click', (e) => {
+      if (state === 'playing' || state === 'countdown') { e.preventDefault(); pauseGame(); }
+    });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         if (state === 'playing' || state === 'countdown') { e.preventDefault(); pauseGame(); }
         else if (state === 'paused') { e.preventDefault(); resumeGame(); }
       } else if ((e.key === 'Enter' || e.key === ' ') && (state === 'start' || state === 'end')) {
+        const t = e.target;
+        if (t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return; // 포커스된 컨트롤 우선
         e.preventDefault(); startRound();
       }
     });

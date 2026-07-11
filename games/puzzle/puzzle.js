@@ -145,13 +145,16 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       else finish(fallbackDataURL(img, 512));
     };
     probe.onerror = () => finish(fallbackDataURL(img, 512));
-    // 안전망: 너무 오래 걸리면 폴백(오프라인 등)
-    setTimeout(() => finish(fallbackDataURL(img, 512)), 6000);
+    // 안전망: 너무 오래 걸리면 폴백(오프라인이면 즉시에 가깝게 — 빈 화면 대기 방지)
+    const waitMs = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 300 : 6000;
+    setTimeout(() => finish(fallbackDataURL(img, 512)), waitMs);
     probe.src = img.src;
   }
 
   // ---------- 상태 ----------
   let state = 'start';        // 'start' | 'playing' | 'win'
+  let gameGen = 0;            // 시작 세대 토큰 — 연타/비동기 콜백의 유령 조각 이중 생성 방지
+  let snapStreak = 0;         // 스냅백 없이 연속으로 맞춘 수(콤보 멜로디)
   let selectedCat = CATEGORIES[0] ? CATEGORIES[0].id : 'masterpiece';
   let selectedImageId = null;
   let level = 1;
@@ -260,6 +263,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     selectedImageId = id;
     Array.prototype.forEach.call(thumbGrid.children, (b) => {
       b.classList.toggle('is-selected', b.dataset.imageId === id);
+      b.setAttribute('aria-selected', b.dataset.imageId === id ? 'true' : 'false');
     });
   }
 
@@ -294,17 +298,24 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     updateHud();
     sfx.resume();
 
+    const gen = ++gameGen; // 연타/비동기 경합 가드
+    snapStreak = 0;
+    // 힌트 미리보기를 조각과 '같은 스트레치 매핑'으로 — 비정사각 이미지에서도 정확히 겹침
+    boardPreview.style.backgroundSize = '100% 100%';
     if (directSrc) {
       // 가족/카메라 사진: url 을 바로 사용(네트워크 프로브 불필요, CORS 안전)
       resolvedSrc = directSrc;
       boardPreview.style.backgroundImage = "url('" + directSrc + "')";
       buildBoard();
     } else {
-      // 기본(명화/캐릭터): 이미지 해결 후 보드/조각 생성
+      // 기본(명화/캐릭터): 이미지 해결 후 보드/조각 생성 — 기다리는 동안 로딩 안내
+      if (trayHint) trayHint.textContent = '그림을 가져오고 있어요… 🎨';
       const img = imageById(selectedImageId) || imagesByCategory(selectedCat)[0] || IMAGES[0];
       resolveImageSrc(img, (src) => {
+        if (gen !== gameGen || state !== 'playing') return; // 낡은 콜백 무시(유령 조각 방지)
         resolvedSrc = src;
         boardPreview.style.backgroundImage = "url('" + src + "')";
+        if (trayHint) trayHint.textContent = '여기 조각을 끌어다 맞춰요! ✨';
         buildBoard();
       });
     }
@@ -363,7 +374,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
           _cameraPhoto = r; _cameraUrl = r.url;
           startGame(1, 'camera');
         },
-        onError: () => {}, // 취소/실패 → 조용히 무시
+        onError: () => { btn.classList.add('is-error'); setTimeout(() => btn.classList.remove('is-error'), 600); },
       });
     });
     wrap.appendChild(btn);
@@ -385,6 +396,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   // 보드 격자 + 조각 div 생성
   function buildBoard() {
+    clearPieces(); // 방어: 어떤 경로로든 이전 세트가 남아 있으면 제거(유령 조각 방지)
     computeLayout();
 
     // 슬롯 외곽선
@@ -548,7 +560,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     p.el.style.zIndex = String(topZ);
     p.el.classList.add('is-dragging');
     p._dragging = true;
-    drags.set(e.pointerId, { piece: p, offX: e.clientX - p.x, offY: e.clientY - p.y });
+    const lift = e.pointerType === 'touch' ? Math.min(30, Math.round(layout.pieceH * 0.45)) : 0;
+    drags.set(e.pointerId, { piece: p, offX: e.clientX - p.x, offY: e.clientY - p.y + lift });
     p.el.addEventListener('pointermove', onPointerMove);
     p.el.addEventListener('pointerup', onPointerUp);
     p.el.addEventListener('pointercancel', onPointerCancel);
@@ -582,6 +595,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   // 오답: 원래 트레이 자리로 부드럽게(스프링) 복귀 + '띡'
   function snapBack(p) {
+    snapStreak = 0;
     sfx.wrong();
     const W = window.innerWidth, H = window.innerHeight;
     // 항상 현재 화면 안쪽으로 복귀(옛 home 이 화면 밖이어도 다시 못 잡는 일이 없도록 클램프)
@@ -608,7 +622,13 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   function snapPiece(p, goal) {
     p.placed = true;            // 로직상 즉시 배치(중복 드래그/재잡기 방지)
-    sfx.correct();              // 정답 → '띠링'
+    p.el.classList.remove('is-last');
+    snapStreak += 1;
+    // 연속으로 맞추면 음이 도→레→미… 올라가는 콤보 멜로디(손맛)
+    try {
+      if (snapStreak >= 2) sfx.note(523.25 * Math.pow(2, Math.min(snapStreak, 8) / 12), 0.18, 0.08);
+      else sfx.correct();
+    } catch (e) {}
     // 자석처럼 정위치로 빨려 들어간 뒤(transition), 도착하면 '착!' 팝 + 배치 스타일 적용
     animateTo(p, goal.x, goal.y, 'snap-in', () => {
       if (!p.el) return;
@@ -622,7 +642,33 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
     placedCount++;
     updateHud();
+    // 중간 응원(25/50/75%) — 긴 판의 중반 지루함을 리듬으로 깨준다
+    if (total >= 16 && placedCount < total) {
+      const frac = placedCount / total, prev = (placedCount - 1) / total;
+      if (prev < 0.25 && frac >= 0.25) cheerPop('좋은 출발이야! 🌱');
+      else if (prev < 0.5 && frac >= 0.5) { cheerPop('벌써 절반! 💪'); try { sfx.star(); } catch (e) {} }
+      else if (prev < 0.75 && frac >= 0.75) cheerPop('거의 다 왔어! 🔥');
+    }
+    // 마지막 한 조각: 두근두근 스포트라이트
+    if (total - placedCount === 1) {
+      cheerPop('마지막 한 조각! 🌟');
+      const lastP = pieces.find((pp) => !pp.placed);
+      if (lastP) lastP.el.classList.add('is-last');
+    }
     if (placedCount >= total) win();
+  }
+
+  // 보드 위로 퐁 떠오르는 응원 문구
+  function cheerPop(text) {
+    const el = document.createElement('div');
+    el.className = 'cheer-pop';
+    el.textContent = text;
+    el.style.left = (layout.boardX + layout.boardW / 2) + 'px';
+    el.style.top = (layout.boardY + layout.boardH * 0.3) + 'px';
+    pieceLayer.appendChild(el);
+    const kill = () => el.parentNode && el.parentNode.removeChild(el);
+    el.addEventListener('animationend', kill);
+    setTimeout(kill, 1600); // 애니메이션 미지원(reduced-motion) 폴백
   }
 
   // ---------- HUD / 타이머 ----------
@@ -633,7 +679,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   function startTimer() {
     stopTimer();
     timerId = window.setInterval(() => {
-      if (state === 'playing' && startedAt) {
+      if (state === 'playing' && startedAt && !document.hidden) {
         elapsedMs = performance.now() - startedAt;
         updateHud();
       }
@@ -644,12 +690,13 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   // ---------- 미리보기(힌트) ----------
   function toggleHint() {
     hintOn = !hintOn;
+    try { sfx.pop(); } catch (e) {}
     btnHint.setAttribute('aria-pressed', hintOn ? 'true' : 'false');
     btnHint.classList.toggle('is-on', hintOn);
     applyHint();
   }
   function applyHint() {
-    boardPreview.style.opacity = hintOn ? '0.42' : '0.12';
+    boardPreview.style.opacity = hintOn ? '0.42' : '0.18';
   }
 
   // ---------- 승리 ----------
@@ -668,9 +715,14 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     // 어려운 난이도(5단계 이상)는 웅장한 팡파레, 그 외엔 산뜻한 클리어 징글
     if (level >= 5) sfx.fanfare(); else sfx.win();
 
-    const best = getGameStats('puzzle').bestTimeMs;
+    // 난이도별 최고 기록(스토어가 이미 bestTimeByLevel 로 저장) — 쉬운 판 기록과 섞이지 않게
+    let best = null;
+    try {
+      const meta = getGameStats('puzzle').meta || {};
+      best = meta.bestTimeByLevel ? Number(meta.bestTimeByLevel[String(level)]) : null;
+    } catch (e) {}
     winTimeEl.textContent = fmtTime(elapsedMs);
-    bestTimeEl.textContent = (best != null) ? fmtTime(best) : '-';
+    bestTimeEl.textContent = (Number.isFinite(best) && best > 0) ? fmtTime(best) : '-';
     winPraiseEl.textContent = PRAISE[(Math.random() * PRAISE.length) | 0];
     showNewAchievements(res && res.newlyUnlocked);
 
@@ -787,15 +839,29 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     window.addEventListener('resize', resize);
     window.addEventListener('orientationchange', resize);
     // 언마운트(페이지 이탈) 시 카메라 사진 objectURL 해제(메모리 누수 방지)
-    window.addEventListener('pagehide', () => { if (_cameraPhoto) { try { _cameraPhoto.revoke() } catch (e) {} _cameraPhoto = null; _cameraUrl = null; } })
+    window.addEventListener('pagehide', (e) => {
+      if (e && e.persisted) return; // bfcache 진입 — 뒤로가기 복원 시 조각 이미지가 살아 있게 유지
+      if (_cameraPhoto) { try { _cameraPhoto.revoke() } catch (err) {} _cameraPhoto = null; _cameraUrl = null; }
+    })
 
     btnHint.addEventListener('click', toggleHint);
+
+    // 소리 켜기/끄기(플랫폼 공통 코너 버튼)
+    const btnMute = document.getElementById('btnMute');
+    const refreshMuteIcon = () => {
+      const m = (() => { try { return sfx.isMuted(); } catch (e) { return false; } })();
+      if (btnMute) { btnMute.textContent = m ? '🔇' : '🔊'; btnMute.setAttribute('aria-label', m ? '소리 켜기' : '소리 끄기'); }
+    };
+    refreshMuteIcon();
+    if (btnMute) btnMute.addEventListener('click', () => { try { sfx.toggleMute(); } catch (e) {} refreshMuteIcon(); });
     btnReplay.addEventListener('click', () => startGame(level, lastCustom));
     btnChoose.addEventListener('click', backToChoose);
 
     document.addEventListener('visibilitychange', () => {
-      // 백그라운드 동안의 시간 점프 방지: 다시 보일 때 경과시간 기준점 보정
-      if (!document.hidden && state === 'playing' && startedAt) {
+      // 숨김 직전 경과시간을 고정해 두고, 다시 보일 때 그 지점부터 이어간다(정확한 일시정지)
+      if (document.hidden && state === 'playing' && startedAt) {
+        elapsedMs = performance.now() - startedAt;
+      } else if (!document.hidden && state === 'playing' && startedAt) {
         startedAt = performance.now() - elapsedMs;
       }
     });

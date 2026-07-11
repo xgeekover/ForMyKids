@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import StartScreen from './components/StartScreen';
 import GameScreen from './components/GameScreen';
 import GameOverScreen from './components/GameOverScreen';
@@ -31,6 +31,7 @@ const App = () => {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="h-full w-full">
       {/* 플랫폼 메인(게임 런처)으로 돌아가는 공통 '홈으로' 버튼 — 모든 화면 좌상단 */}
       <a className="fmk-home-btn" href="../../index.html" aria-label="홈으로 — 게임 고르기로 돌아가기">
@@ -82,6 +83,7 @@ const App = () => {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 };
 

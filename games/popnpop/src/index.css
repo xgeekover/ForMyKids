@@ -52,3 +52,18 @@ button {
   user-select: none;
   -webkit-user-select: none;
 }
+
+
+/* 오답 엔터: 입력창 살짝 도리도리(비난 없는 '입력 봤어요' 피드백) */
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  45% { transform: translateX(8px); }
+  70% { transform: translateX(-5px); }
+  85% { transform: translateX(5px); }
+}
+.shake-x { animation: shake-x 0.4s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift, .animate-bob, .shake-x { animation: none !important; }
+}

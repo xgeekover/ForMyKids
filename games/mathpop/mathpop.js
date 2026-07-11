@@ -164,6 +164,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
         popped: false,
       };
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); onBalloonTap(b); });
+      el.addEventListener('click', (e) => { if (e.detail === 0) onBalloonTap(b); }); // 키보드/스위치 접근
       field.appendChild(el);
       balloons.push(b);
       place(b, 0);
@@ -184,7 +185,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       if (b.y < -b.h - 40) {
         if (state === 'between') { b.popped = true; b.el.remove(); continue; }
         b.y = H + rand(20, 120);
-        b.x = clamp(rand(4, W - b.w - 4), 4, W - b.w - 4);
+        b.x = clamp(b.x, 4, W - b.w - 4); // 레인 유지 — 다른 풍선을 덮지 않게
       }
       place(b, dt);
     }
@@ -366,7 +367,10 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     refreshMuteIcon();
     window.addEventListener('resize', () => {
       measure();
-      for (const b of balloons) { b.x = clamp(b.x, 4, W - b.w - 4); }
+      for (const b of balloons) {
+        b.x = clamp(b.x, 4, W - b.w - 4);
+        if (b.y > H + b.h + 40) b.y = H + rand(10, 60); // 회전 후 '빈 하늘' 방지
+      }
     });
     btnRetry.addEventListener('click', () => startRound(level));
     btnNext.addEventListener('click', () => startRound(Math.min(level + 1, LEVELS.length)));

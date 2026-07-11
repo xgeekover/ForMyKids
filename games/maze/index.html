@@ -24,6 +24,11 @@
     <span class="fmk-home-text">홈</span>
   </a>
 
+  <!-- 우상단: 소리 -->
+  <div class="corner-btns">
+    <button class="corner-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기">🔊</button>
+  </div>
+
   <!-- 상단 정보 (난이도 · 타이머 · 별) -->
   <div id="hud" class="hud is-hidden" aria-hidden="true">
     <div class="hud-pill" title="난이도">
@@ -96,6 +101,7 @@
   <div id="winScreen" class="screen">
     <div class="screen-card">
       <div class="screen-emoji" aria-hidden="true">🎉</div>
+      <div id="winRecord" class="win-record is-hidden">🏆 신기록!</div>
       <h2 class="screen-title">탈출 성공! 🎉</h2>
       <div class="win-stats">
         <div class="win-stat">

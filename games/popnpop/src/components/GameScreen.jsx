@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import * as sfx from '../../../../shared/fmk-sound.js';
 import Balloon from './Balloon';
 import Hud from './Hud';
 import { useGameLoop } from '../hooks/useGameLoop';
@@ -20,6 +21,9 @@ const GameScreen = ({ language, onGameOver }) => {
   const [input, setInput] = useState('');
   const [praise, setPraise] = useState(null);
   const [levelUpBanner, setLevelUpBanner] = useState(null);
+  const [escapeFlash, setEscapeFlash] = useState(0); // 풍선 이탈 시 상단 붉은 글로우
+  const [inputShakeOn, setInputShakeOn] = useState(false); // 오답 엔터 도리도리
+  const comboRef = useRef(0); // 놓치지 않고 연속으로 터트린 수(팝 음계 상승)
 
   const inputRef = useRef(null);
   // 한글 IME 조합 중인지 추적 (조합 도중 setInput('')만으로는 입력칸의
@@ -31,6 +35,9 @@ const GameScreen = ({ language, onGameOver }) => {
   const playing = health > 0;
 
   const handleEscape = useCallback((count) => {
+    comboRef.current = 0;
+    try { sfx.wrong(); } catch (e) {} // '왜 하트가 줄었지?' — 소리+글로우로 알려줌
+    setEscapeFlash((n) => n + 1);
     setHealth((h) => Math.max(0, h - count));
   }, []);
 
@@ -55,17 +62,26 @@ const GameScreen = ({ language, onGameOver }) => {
     (text) => {
       const target = normalize(text);
       if (!target) return 0;
-      const popped = popBalloons((b) => normalize(b.answer) === target);
-      if (popped > 0) {
-        setScore((s) => s + popped * level * 10);
-        setPopsThisLevel((p) => p + popped);
+      const hits = popBalloons((b) => normalize(b.answer) === target);
+      if (hits.length > 0) {
+        const golden = hits.filter((b) => b.golden).length;
+        comboRef.current += hits.length;
+        // 연속으로 터트리면 팝 음이 도→레→미… 계단식 상승(이탈 시 리셋)
+        try {
+          if (golden > 0) sfx.star();
+          else if (comboRef.current >= 2) sfx.note(523.25 * Math.pow(2, Math.min(comboRef.current, 8) / 12), 0.16, 0.09);
+          else sfx.pop();
+        } catch (e) {}
+        if (golden > 0) setHealth((h) => Math.min(START_HEALTH, h + golden)); // ✨ 황금 풍선: 하트 회복
+        setScore((s) => s + hits.length * level * 10 + golden * level * 20);
+        setPopsThisLevel((p) => p + hits.length);
         const pool = PRAISE[language] ?? PRAISE.ko;
         setPraise({
           id: Date.now() + Math.random(),
-          text: pool[Math.floor(Math.random() * pool.length)],
+          text: golden > 0 ? '황금 풍선! ✨💛' : pool[Math.floor(Math.random() * pool.length)],
         });
       }
-      return popped;
+      return hits.length;
     },
     [popBalloons, level, language]
   );
@@ -91,9 +107,15 @@ const GameScreen = ({ language, onGameOver }) => {
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
+      // 한글 IME 조합 확정용 Enter 는 통과(조합 중 글자가 사라지는 것 방지)
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
       e.preventDefault();
-      tryPop(input);
-      // 엔터는 항상 입력을 비움 (틀려도 부정적 피드백 없이 다음 시도로)
+      const popped = tryPop(input);
+      if (popped === 0 && normalize(input)) {
+        // 오답: 비난 없는 살짝 도리도리(입력을 봤다는 피드백)
+        setInputShakeOn(true);
+        setTimeout(() => setInputShakeOn(false), 450);
+      }
       resetInput();
     }
   };
@@ -116,6 +138,7 @@ const GameScreen = ({ language, onGameOver }) => {
   useEffect(() => {
     if (popsThisLevel >= POPS_PER_LEVEL && level < MAX_LEVEL) {
       const nextLevel = level + 1;
+      try { sfx.win(); } catch (e) {} // 레벨업 징글
       setLevel(nextLevel);
       setPopsThisLevel(0);
       clearBalloons();
@@ -157,10 +180,10 @@ const GameScreen = ({ language, onGameOver }) => {
 
   const placeholder =
     language === 'en'
-      ? 'Type the balloon word!'
+      ? 'Type here!'
       : language === 'math'
-        ? '풍선 숫자/정답을 입력해보세요!'
-        : '풍선 글자를 따라 입력해보세요!';
+        ? '정답을 입력해요!'
+        : '글자를 입력해요!';
 
   const inputMode = language === 'math' ? 'numeric' : 'text';
 
@@ -213,40 +236,55 @@ const GameScreen = ({ language, onGameOver }) => {
         ))}
 
         {/* 맞췄을 때 칭찬 */}
-        <AnimatePresence>
-          {praise && (
-            <motion.div
-              key={praise.id}
-              className="absolute top-1/3 left-1/2 -translate-x-1/2 pointer-events-none"
-              initial={{ opacity: 0, scale: 0.6, y: 20 }}
-              animate={{ opacity: 1, scale: 1.15, y: -10 }}
-              exit={{ opacity: 0, y: -60, scale: 0.9 }}
-              transition={{ duration: 0.55 }}
-            >
-              <span className="text-4xl md:text-5xl font-black text-yellow-500 drop-shadow-lg">
-                {praise.text}
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="absolute top-1/3 left-0 right-0 flex justify-center pointer-events-none">
+          <AnimatePresence>
+            {praise && (
+              <motion.div
+                key={praise.id}
+                initial={{ opacity: 0, scale: 0.6, y: 20 }}
+                animate={{ opacity: 1, scale: 1.15, y: -10 }}
+                exit={{ opacity: 0, y: -60, scale: 0.9 }}
+                transition={{ duration: 0.55 }}
+              >
+                <span className="text-3xl sm:text-4xl md:text-5xl font-black text-yellow-500 drop-shadow-lg text-center">
+                  {praise.text}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         {/* 레벨업 배너 */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <AnimatePresence>
+            {levelUpBanner && (
+              <motion.div
+                key={levelUpBanner.id}
+                initial={{ scale: 0.4, opacity: 0, rotate: -12 }}
+                animate={{ scale: 1.1, opacity: 1, rotate: 0 }}
+                exit={{ scale: 1.4, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 14 }}
+              >
+                <div className="px-8 sm:px-10 py-4 sm:py-5 bg-white rounded-3xl shadow-2xl border-4 border-yellow-300">
+                  <span className="text-4xl sm:text-5xl md:text-6xl font-black text-pink-500">
+                    {levelUpBanner.text}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* 풍선 이탈: 상단 붉은 글로우(하트가 왜 줄었는지 눈으로 알려줌) */}
         <AnimatePresence>
-          {levelUpBanner && (
+          {escapeFlash > 0 && (
             <motion.div
-              key={levelUpBanner.id}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-              initial={{ scale: 0.4, opacity: 0, rotate: -12 }}
-              animate={{ scale: 1.1, opacity: 1, rotate: 0 }}
-              exit={{ scale: 1.4, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-            >
-              <div className="px-10 py-5 bg-white rounded-3xl shadow-2xl border-4 border-yellow-300">
-                <span className="text-5xl md:text-6xl font-black text-pink-500">
-                  {levelUpBanner.text}
-                </span>
-              </div>
-            </motion.div>
+              key={escapeFlash}
+              className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-rose-400/70 to-transparent pointer-events-none"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 0] }}
+              transition={{ duration: 0.6 }}
+            />
           )}
         </AnimatePresence>
       </div>
@@ -268,7 +306,8 @@ const GameScreen = ({ language, onGameOver }) => {
           autoCapitalize="off"
           spellCheck={false}
           inputMode={inputMode}
-          className="w-full text-center text-3xl md:text-4xl font-black py-4 rounded-2xl bg-white shadow-inner focus:outline-none focus:ring-4 focus:ring-sky-300 tracking-wide text-sky-800 placeholder:text-sky-300"
+          aria-label={placeholder}
+          className={`w-full text-center text-3xl md:text-4xl font-black py-4 rounded-2xl bg-white shadow-inner focus:outline-none focus:ring-4 focus:ring-sky-300 tracking-wide text-sky-800 placeholder:text-sky-300 placeholder:text-xl md:placeholder:text-3xl ${inputShakeOn ? 'shake-x' : ''}`}
         />
       </div>
     </div>

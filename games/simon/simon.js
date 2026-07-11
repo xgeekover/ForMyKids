@@ -98,19 +98,22 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       btn.setAttribute('aria-label', p.name + ' 패드');
       btn.innerHTML = '<span class="pad-emoji" aria-hidden="true">' + p.emoji + '</span>';
       btn.addEventListener('pointerdown', (e) => { e.preventDefault(); onPad(p.id); });
+      btn.addEventListener('click', (e) => { if (e.detail === 0) onPad(p.id); }); // 키보드/스위치 접근
       padGrid.appendChild(btn);
       return btn;
     });
   }
-  function disablePads(v) { for (const el of padEls) el.disabled = v; }
+  // disabled 속성 대신 soft-off — '잘 봐요' 중에도 탭에 작은 반응을 줄 수 있게
+  function disablePads(v) { for (const el of padEls) { el.dataset.off = v ? '1' : ''; el.setAttribute('aria-disabled', v ? 'true' : 'false'); } }
 
   function lightPad(id, secs) {
     const el = padEls[id];
+    if (el._offT) clearTimeout(el._offT); // 같은 패드 연속 반짝임이 중간에 꺼지지 않게
     el.classList.remove('is-lit');
     void el.offsetWidth;
     el.classList.add('is-lit');
     try { sfx.note(PADS[id].freq, secs + 0.1); } catch (e) {}
-    setTimeout(() => el.classList.remove('is-lit'), secs * 1000);
+    el._offT = setTimeout(() => { el.classList.remove('is-lit'); el._offT = 0; }, secs * 1000);
   }
 
   // ---------- 진행 ----------
@@ -137,7 +140,11 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   }
 
   function onPad(id) {
-    if (state !== 'input') return;
+    if (state !== 'input') {
+      // '잘 봐요' 중 성급한 탭 → 아주 작은 '톡'(무반응으로 고장 오해 방지)
+      if (state === 'watch' || state === 'between') { try { sfx.note(180, 0.05, 0.035); } catch (e) {} }
+      return;
+    }
     if (id === sequence[inputPos]) {
       lightPad(id, 0.28);
       inputPos += 1;
@@ -286,6 +293,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     btnMute.addEventListener('click', () => { try { sfx.toggleMute(); } catch (e) {} refreshMuteIcon(); });
     window.addEventListener('keydown', (e) => {
       if ((e.key === 'Enter' || e.key === ' ') && (state === 'start' || state === 'end')) {
+        const t = e.target;
+        if (t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return; // 포커스된 컨트롤 우선(홈/소리)
         e.preventDefault(); startGame();
       }
     });

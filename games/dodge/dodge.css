@@ -178,12 +178,12 @@
 }
 .fx-pill--fever .fx-bar > span { background: linear-gradient(90deg, #ff8fb1, #ffd93b); }
 
-/* ---------- 우상단 코너 버튼 (일시정지 · 소리) ---------- */
+/* ---------- 우상단 코너 버튼 (일시정지 · 소리) — 오버레이 위(시작/일시정지 화면에서도 소리 끄기 가능) ---------- */
 .corner-btns {
   position: fixed;
   top: max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px));
   right: max(clamp(10px, 3vw, 16px), env(safe-area-inset-right, 0px));
-  z-index: 40;
+  z-index: 9100;
   display: flex;
   gap: 8px;
 }
@@ -207,10 +207,16 @@
 .corner-btn:active { transform: scale(0.92); }
 .corner-btn:focus-visible { outline: none; box-shadow: 0 8px 20px rgba(120, 90, 160, 0.16), 0 0 0 4px rgba(177, 140, 255, 0.5); }
 
+/* 콤보 pill 안 남은 시간 게이지(주황) */
+.combo-bar { width: clamp(26px, 7vw, 40px); }
+.combo-bar .evo-fill { background: linear-gradient(90deg, #ffb63b, #ff6fa3); transition: width 0.2s linear; }
+
 /* 아주 좁은 화면에서 중앙 HUD 가 좌상단 🏠/우상단 버튼과 겹치지 않게 아래로 */
 @media (max-width: 430px) {
   .hud { top: calc(max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px)) + 58px); }
-  .fx-pills { top: calc(max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px)) + 110px); }
+  .evo-bar { display: none; }        /* pill 4개+콤보 게이지가 두 줄로 접히지 않게 */
+  .combo-bar { display: inline-block; width: 22px; } /* 콤보 게이지는 유지(작게) */
+  .fx-pills { top: calc(max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px)) + 116px); }
 }
 
 /* ---------- 터치 조작 버튼 ---------- */
@@ -480,5 +486,6 @@
 /* ---------- 움직임 최소화 선호 시 애니메이션 정리 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .floaty-emoji, .hud-pill--shield, .screen-card, .nebula,
-  .new-record, .fever-frame, .count-num { animation: none !important; }
+  .new-record, .fever-frame, .count-num, .new-achieves,
+  .screen.is-open { animation: none !important; }
 }

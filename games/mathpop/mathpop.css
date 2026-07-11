@@ -100,7 +100,7 @@
   position: fixed;
   top: max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px));
   right: max(clamp(10px, 3vw, 16px), env(safe-area-inset-right, 0px));
-  z-index: 40;
+  z-index: 9100; /* 오버레이 위 — 시작/클리어 화면에서도 소리 끄기 가능 */
   display: flex;
   gap: 8px;
 }
@@ -450,4 +450,20 @@
   .floaty-emoji, .sky-sun, .sky-cloud, .screen-card, .balloon .string,
   .clear-stars .cstar.on, .balloon.hint .body { animation: none !important; }
   .clear-stars .cstar.on { transform: scale(1); }
+}
+
+
+/* 가로모드(낮은 화면): HUD·문제 카드가 무대를 덮지 않게 컴팩트 배치 */
+@media (max-height: 520px) {
+  .hud { top: 8px; left: 30%; }
+  .problem-card {
+    top: 8px;
+    left: auto;
+    right: max(70px, env(safe-area-inset-right, 0px));
+    transform: none;
+    padding: 6px 18px;
+  }
+  .problem-text { font-size: clamp(1.5rem, 5.6vh, 2.2rem); }
+  .problem-card.solved { animation: none; }
+  .problem-card.wrongshake { animation: none; }
 }

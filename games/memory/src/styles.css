@@ -204,8 +204,8 @@ body {
   font-family: inherit;
   border: none;
   cursor: pointer;
-  width: clamp(46px, 12vw, 56px);
-  height: clamp(46px, 12vw, 56px);
+  width: clamp(48px, 12vw, 56px);
+  height: clamp(48px, 12vw, 56px);
   border-radius: 50%;
   font-size: clamp(1.4rem, 6vw, 1.9rem);
   background: linear-gradient(160deg, #ffffff, #ffe3f1);
@@ -673,4 +673,11 @@ body {
   .board[data-level="challenge"],
   .board[data-level="hard"],
   .board[data-level="veryhard"] { max-width: min(98vw, 880px); }
+}
+
+
+/* 6열 보드(hard/veryhard) 좁은 화면: 카드 이름이 '피…'로 잘리지 않게 축소 */
+@media (max-width: 430px) {
+  .board[data-level="hard"] .card-name,
+  .board[data-level="veryhard"] .card-name { font-size: 0.62rem; padding: 1px 4px; }
 }

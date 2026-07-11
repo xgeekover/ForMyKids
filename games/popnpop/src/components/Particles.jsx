@@ -1,8 +1,9 @@
+import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { PARTICLE_PALETTE } from '../constants';
 
-// 풍선이 팡! 터질 때 사방으로 퍼지는 파티클.
-const PIECES = Array.from({ length: 12 }, (_, i) => {
+// 풍선이 팡! 터질 때 사방으로 퍼지는 파티클 — 마운트마다 새 랜덤 패턴(매번 같은 모양 방지)
+const makePieces = () => Array.from({ length: 12 }, (_, i) => {
   const angle = (i / 12) * Math.PI * 2;
   const distance = 70 + Math.random() * 30;
   return {
@@ -13,7 +14,9 @@ const PIECES = Array.from({ length: 12 }, (_, i) => {
   };
 });
 
-const Particles = () => (
+const Particles = () => {
+  const PIECES = useMemo(makePieces, []);
+  return (
   <div className="relative w-0 h-0 pointer-events-none">
     {/* 중앙 빛망울 */}
     <motion.span
@@ -40,6 +43,7 @@ const Particles = () => (
       />
     ))}
   </div>
-);
+  );
+};
 
 export default Particles;

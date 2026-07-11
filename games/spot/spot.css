@@ -28,6 +28,12 @@
   justify-content: center;
   max-width: min(94vw, 560px);
 }
+@media (max-width: 430px) {
+  .spot-hud {
+    top: calc(max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px)) + 58px);
+    max-width: calc(100vw - 20px);
+  }
+}
 .hud-pill {
   display: inline-flex;
   align-items: center;
@@ -72,6 +78,8 @@
 
 /* 힌트 버튼 */
 .hud-pill--hint {
+  min-height: 48px;
+  min-width: 48px;
   cursor: pointer;
   background: linear-gradient(160deg, #fff7cf, #ffe98a);
   color: #8a6a10;
@@ -178,7 +186,8 @@
   stroke-width: 7;
   stroke-linecap: round;
   filter: drop-shadow(0 0 5px rgba(255, 235, 150, 0.9))
-          drop-shadow(0 0 2px rgba(255, 255, 255, 0.85));
+          drop-shadow(0 0 2px rgba(255, 255, 255, 0.85))
+          drop-shadow(0 0 3px rgba(70, 45, 20, 0.55)); /* 밝은 배경 대비 */
 }
 /* 찾은 곳: 한 번에 슥— 그려지고(0.55s) 동시에 부드러운 빛이 번졌다 가라앉음 */
 .spot-mark.is-found .spot-ring {
@@ -198,6 +207,14 @@
   stroke: rgba(255, 255, 255, 0.9);
   stroke-dasharray: 10 12;             /* 점선 → 손그림 느낌 */
   animation: spot-hint 1s ease-in-out infinite;
+  filter: drop-shadow(0 0 4px rgba(70, 45, 20, 0.6)); /* 하늘/흰 배경에서도 보이게 */
+}
+/* 시간 초과 때 못 찾은 정답 표시(파란 점선) — '아, 저기였구나!' */
+.spot-mark.is-missed .spot-ring {
+  stroke: rgba(122, 168, 255, 0.95);
+  stroke-dasharray: 10 12;
+  animation: spot-hint 1s ease-in-out infinite;
+  filter: drop-shadow(0 0 4px rgba(30, 50, 100, 0.5)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
 }
 @keyframes spot-hint {
   0%, 100% { opacity: 0.6; transform: scale(0.96); transform-origin: 50% 50%; }
@@ -219,7 +236,9 @@
   font-weight: 700;
   color: #ff7a2e;
   text-shadow: 0 2px 0 #fff, 0 4px 10px rgba(0, 0, 0, 0.12);
-  white-space: nowrap;
+  max-width: 92vw;              /* 390px 화면에서도 안 잘리게 */
+  text-align: center;
+  line-height: 1.25;
 }
 /* 등장 연출만 애니메이션으로, 표시 유지는 opacity:1 (→ showToast 의 dur 동안 보임) */
 .spot-toast.is-show {
@@ -463,5 +482,42 @@
   /* 마커: 모션 줄이기여도 동그라미는 '보여야' 하므로 그리기 애니메이션 대신 완성 상태로 표시 */
   .spot-mark .spot-ring { animation: none !important; stroke-dashoffset: 0 !important; }
   .spot-toast.is-show { opacity: 1; transform: translate(-50%, -60%) scale(1); }
-  .fmk-btn, .diff-btn, .hud-pill--hint { transition-duration: 0.01ms; }
+  .fmk-btn, .diff-btn, .hud-pill--hint {
+  min-height: 48px;
+  min-width: 48px; transition-duration: 0.01ms; }
+}
+
+
+/* ---------- 우상단 코너 버튼 (소리) — 오버레이 위에서도 접근 가능 ---------- */
+.corner-btns {
+  position: fixed;
+  top: max(clamp(10px, 2.4vw, 18px), env(safe-area-inset-top, 0px));
+  right: max(clamp(10px, 3vw, 16px), env(safe-area-inset-right, 0px));
+  z-index: 9100;
+  display: flex;
+  gap: 8px;
+}
+.corner-btn {
+  width: clamp(48px, 12vw, 56px);
+  height: clamp(48px, 12vw, 56px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(10px) saturate(1.5);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: 0 8px 20px rgba(150, 110, 160, 0.18);
+  font-size: clamp(1.3rem, 5vw, 1.6rem);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  transition: transform 0.12s ease;
+}
+.corner-btn:hover { transform: scale(1.08); }
+.corner-btn:active { transform: scale(0.92); }
+.corner-btn:focus-visible { outline: none; box-shadow: 0 8px 20px rgba(150, 110, 160, 0.18), 0 0 0 4px rgba(255, 200, 120, 0.55); }
+
+/* 📸 사진 선택됨 강조(기존 is-used 클래스에 시각 피드백 부여) */
+.diff-btn--photo.is-used {
+  box-shadow: inset 0 0 0 3px rgba(95, 207, 159, 0.75), 0 6px 16px rgba(95, 207, 159, 0.3);
 }

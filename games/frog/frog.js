@@ -88,7 +88,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   function layout() {
     laneN = levelDef ? levelDef.lanes.length : 7;
     const topSafe = clamp(H * 0.13, 84, 132);
-    const bottomSafe = clamp(H * 0.17, 120, 200);
+    const bottomSafe = W > H ? clamp(H * 0.1, 36, 90) : clamp(H * 0.17, 120, 200); // 가로모드: 보드 크게
     tile = Math.min((W - 12) / COLS, (H - topSafe - bottomSafe) / laneN);
     const boardW = tile * COLS, boardH = tile * laneN;
     boardX = (W - boardW) / 2;
@@ -750,6 +750,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       if (state === 'playing' || state === 'countdown') { e.preventDefault(); pauseGame(); }
       else if (state === 'paused') { e.preventDefault(); resumeGame(); }
     } else if (k === 'Enter' || k === ' ') {
+      const t = e.target;
+      if (t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return; // 포커스된 컨트롤 우선(접근성)
       if (state === 'start' || state === 'over') { e.preventDefault(); startGame(); }
       else if (state === 'paused') { e.preventDefault(); resumeGame(); }
     }
@@ -771,12 +773,13 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   function bindCanvasInput() {
     canvas.addEventListener('pointerdown', (e) => {
       if (state !== 'playing') return;
+      if (swipe) return; // 두 번째 손가락 무시(첫 스와이프 추적 유지)
       e.preventDefault();
-      swipe = { x: e.clientX, y: e.clientY };
+      swipe = { pid: e.pointerId, x: e.clientX, y: e.clientY };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     });
     canvas.addEventListener('pointerup', (e) => {
-      if (!swipe) return;
+      if (!swipe || e.pointerId !== swipe.pid) return;
       const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
       swipe = null;
       const dist = Math.hypot(dx, dy);

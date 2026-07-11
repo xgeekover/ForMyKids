@@ -18,6 +18,7 @@ export function useMemoryGame() {
   const timeoutsRef = useRef([])     // 매칭/불일치/승리 setTimeout 모음
   const resolvingRef = useRef(false) // 한 쌍 판정 중복 예약 방지
   const startTimeRef = useRef(0)
+  const streakRef = useRef(0)        // 연속 매치(콤보 멜로디)
 
   const clearTimeouts = useCallback(() => {
     timeoutsRef.current.forEach(clearTimeout)
@@ -48,10 +49,18 @@ export function useMemoryGame() {
   useEffect(() => {
     if (!state.timerRunning) return
     startTimeRef.current = performance.now()
+    // 탭 전환/화면 잠금 동안의 벽시계 시간이 기록(별점·최단시간)에 섞이지 않게 보정
+    let hiddenAt = 0
+    const onVis = () => {
+      if (document.hidden) hiddenAt = performance.now()
+      else if (hiddenAt) { startTimeRef.current += performance.now() - hiddenAt; hiddenAt = 0 }
+    }
+    document.addEventListener('visibilitychange', onVis)
     const id = setInterval(() => {
+      if (document.hidden) return
       dispatch({ type: 'TICK', value: Math.floor((performance.now() - startTimeRef.current) / 1000) })
     }, 250)
-    return () => clearInterval(id)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.timerRunning, state.round])
 
@@ -64,12 +73,14 @@ export function useMemoryGame() {
       if (a.id === b.id) {
         const t = setTimeout(() => {
           dispatch({ type: 'RESOLVE_MATCH', id: a.id })
-          sound.match()
-          setAnnounce(`${a.name} 짝 맞춤! 🎉`)
+          streakRef.current += 1
+          sound.match(streakRef.current)
+          setAnnounce(streakRef.current >= 2 ? `${a.name} 짝 맞춤! ${streakRef.current}연속! 🔥` : `${a.name} 짝 맞춤! 🎉`)
           resolvingRef.current = false
         }, 500)
         timeoutsRef.current.push(t)
       } else {
+        streakRef.current = 0
         sound.wrong()
         dispatch({ type: 'MARK_WRONG', uids: [a.uid, b.uid] })
         const t = setTimeout(() => {
@@ -85,7 +96,8 @@ export function useMemoryGame() {
   /* 승리 판정 */
   useEffect(() => {
     if (!state.level || state.win) return
-    const total = LEVELS[state.level].pairs
+    // 실제 덱 기준(캐릭터 수 캡핑과 무관하게 항상 이길 수 있게)
+    const total = state.cards.length / 2
     if (total > 0 && matchedPairsOf(state.cards) === total) {
       const t = setTimeout(() => {
         dispatch({ type: 'WIN' })
@@ -99,14 +111,15 @@ export function useMemoryGame() {
   /* 언마운트 정리 */
   useEffect(() => () => clearTimeouts(), [clearTimeouts])
 
-  const startGame = useCallback((level, players) => { clearTimeouts(); setAnnounce(''); sound.resume(); dispatch({ type: 'START', level, players }) }, [clearTimeouts])
+  const startGame = useCallback((level, players) => { clearTimeouts(); setAnnounce(''); streakRef.current = 0; sound.resume(); dispatch({ type: 'START', level, players }) }, [clearTimeouts])
   const restart   = useCallback(() => { clearTimeouts(); setAnnounce(''); dispatch({ type: 'RESTART' }) }, [clearTimeouts])
   const goMenu    = useCallback(() => { clearTimeouts(); setAnnounce(''); dispatch({ type: 'MENU' }) }, [clearTimeouts])
 
   const flipCard = useCallback((uid) => {
-    if (state.lockBoard || state.inPreview || state.win) return
+    // 잠금 중 탭에도 아주 작은 '톡' — 아이가 고장으로 오해하지 않게
+    if (state.lockBoard || state.inPreview || state.win) { if (!state.win) sound.nudge(); return }
     const c = state.cards.find((x) => x.uid === uid)
-    if (!c || c.flipped || c.matched) return
+    if (!c || c.flipped || c.matched) { if (c && !c.matched) sound.nudge(); return }
     sound.flip()
     setAnnounce(c.name) // 뒤집은 캐릭터 이름 안내
     dispatch({ type: 'FLIP', uid })

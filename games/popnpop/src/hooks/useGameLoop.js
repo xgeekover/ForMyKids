@@ -23,12 +23,13 @@ export const useGameLoop = ({ playing, level, language, onBalloonEscape }) => {
   const lastTickRef = useRef(null);
   const lastSpawnRef = useRef(0);
 
-  // popBalloons가 React의 비동기 updater에 의존하지 않도록
-  // 최신 balloons 스냅샷을 ref로 동기 참조한다.
+  // 루프/판정의 '진실의 원천'은 ref — setState updater 안에서 부수효과를 내지 않기 위해
+  // (StrictMode 의 updater 이중 실행에도 하트가 중복으로 깎이지 않는다)
   const balloonsRef = useRef([]);
-  useEffect(() => {
-    balloonsRef.current = balloons;
-  }, [balloons]);
+  const commit = useCallback((next) => {
+    balloonsRef.current = next;
+    setBalloons(next);
+  }, []);
 
   // 최신 값을 루프 안에서 참조하기 위한 ref 미러
   const levelRef = useRef(level);
@@ -56,53 +57,56 @@ export const useGameLoop = ({ playing, level, language, onBalloonEscape }) => {
         lastTickRef.current = now;
         lastSpawnRef.current = now;
       }
-      const dt = (now - lastTickRef.current) / 1000;
+      // 탭 전환/화면 잠금 복귀 시 거대한 dt 로 풍선이 한꺼번에 이탈하지 않도록 클램프
+      const rawDt = (now - lastTickRef.current) / 1000;
       lastTickRef.current = now;
+      if (rawDt > 1) lastSpawnRef.current = now; // 복귀 직후 스폰 폭주도 방지
+      const dt = Math.min(Math.max(rawDt, 0), 0.1);
 
       const config = getLevelConfig(languageRef.current, levelRef.current);
 
       // 1) 스폰 타이밍
+      let spawned = null;
       if (now - lastSpawnRef.current >= config.spawnMs) {
         lastSpawnRef.current = now;
         const content = getBalloonContent(languageRef.current, levelRef.current);
-        const newBalloon = {
+        spawned = {
           id: ++balloonIdCounter,
           display: content.display,         // 풍선에 보이는 문구 (ex. "3+5")
           answer: content.answer,           // 입력해서 맞춰야 하는 정답 (ex. "8")
           color: pickColor(),
-          x: 10 + Math.random() * 80,      // 가로 위치(%)
+          golden: Math.random() < 0.08,    // ✨ 황금 풍선(점수 보너스 + 하트 회복)
+          x: 12 + Math.random() * 76,      // 가로 위치(%) — 가장자리 잘림 완화
           y: 0,                            // 아래에서부터 몇 % 올라왔는지
           swayPhase: Math.random() * Math.PI * 2,
           popping: false,
         };
-        setBalloons((prev) => [...prev, newBalloon]);
       }
 
-      // 2) 이동 & 이탈 처리
-      setBalloons((prev) => {
-        let escaped = 0;
-        const next = [];
-        for (const b of prev) {
-          if (b.popping) {
-            next.push(b);
-            continue;
-          }
-          const ny = b.y + config.speed * dt;
-          if (ny >= 105) {
-            escaped += 1;
-          } else {
-            next.push({
-              ...b,
-              y: ny,
-              swayPhase: b.swayPhase + dt * 1.6,
-            });
-          }
+      // 2) 이동 & 이탈 처리 — updater 밖에서 계산하고 한 번에 commit(부수효과 분리)
+      let escaped = 0;
+      const next = [];
+      for (const b of balloonsRef.current) {
+        if (b.popping) {
+          next.push(b);
+          continue;
         }
-        if (escaped > 0 && onEscapeRef.current) {
-          onEscapeRef.current(escaped);
+        const ny = b.y + config.speed * dt;
+        if (ny >= 105) {
+          escaped += 1;
+        } else {
+          next.push({
+            ...b,
+            y: ny,
+            swayPhase: b.swayPhase + dt * 1.6,
+          });
         }
-        return next;
-      });
+      }
+      if (spawned) next.push(spawned);
+      commit(next);
+      if (escaped > 0 && onEscapeRef.current) {
+        onEscapeRef.current(escaped);
+      }
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -115,29 +119,23 @@ export const useGameLoop = ({ playing, level, language, onBalloonEscape }) => {
     };
   }, [playing]);
 
-  // 조건에 맞는 풍선들을 팡! 터뜨림.
-  // 동기적으로 맞은 개수를 반환해야 하므로 ref 스냅샷에서 먼저 개수를 구하고,
-  // 상태 갱신은 그다음에 수행한다. (React 18의 updater는 비동기로 실행됨)
+  // 조건에 맞는 풍선들을 팡! 터뜨림 — 터진 풍선 '목록'을 동기 반환(황금 풍선 판별용)
   const popBalloons = useCallback((predicate) => {
-    const matchIds = new Set();
-    for (const b of balloonsRef.current) {
-      if (!b.popping && predicate(b)) matchIds.add(b.id);
-    }
-    if (matchIds.size === 0) return 0;
-    setBalloons((prev) =>
-      prev.map((b) => (matchIds.has(b.id) ? { ...b, popping: true } : b))
-    );
-    return matchIds.size;
-  }, []);
+    const hit = balloonsRef.current.filter((b) => !b.popping && predicate(b));
+    if (hit.length === 0) return [];
+    const ids = new Set(hit.map((b) => b.id));
+    commit(balloonsRef.current.map((b) => (ids.has(b.id) ? { ...b, popping: true } : b)));
+    return hit;
+  }, [commit]);
 
   const removeBalloon = useCallback((id) => {
-    setBalloons((prev) => prev.filter((b) => b.id !== id));
-  }, []);
+    commit(balloonsRef.current.filter((b) => b.id !== id));
+  }, [commit]);
 
   const clearBalloons = useCallback(() => {
-    setBalloons([]);
+    commit([]);
     lastSpawnRef.current = 0;
-  }, []);
+  }, [commit]);
 
   return { balloons, popBalloons, removeBalloon, clearBalloons };
 };

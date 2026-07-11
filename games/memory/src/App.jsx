@@ -35,13 +35,16 @@ export default function App() {
   // 한 판 클리어 시 플랫폼 공통 기록 저장(최단 시간·최고 별·최고 레벨·플레이 횟수·업적)
   useEffect(() => {
     if (!state.win) return
+    // 시작 시점에 고정된 참여자에게 기록 귀속(플레이 중 다른 탭에서 프로필이 바뀌어도 안전)
+    const opts = state.coop && state.players && state.players.length === 2
+      ? { profileIds: state.players.map((p) => p.id) } : {}
     recordPlay('memory', {
       timeMs: state.win.elapsed * 1000,
       stars: state.win.stars,
       level: LEVEL_ORDER.indexOf(state.level) + 1,
-    })
+    }, opts)
     celebrate() // 짝꿍 다 맞춤(클리어)! 화면 전체 폭죽
-    const award = awardPassportStamp() // 여권 스탬프 지급(같이 하기면 두 아이 모두)
+    const award = awardPassportStamp(opts) // 여권 스탬프 지급(같이 하기면 두 아이 모두)
     if (award) dropStamp(award) // 큰 스탬프 '쾅!' 연출 + 팡파레
   }, [state.win]) // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -38,6 +38,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   const scorePill = scoreEl.closest('.hud-pill');
   const comboPill = document.getElementById('comboPill');
   const comboValEl = document.getElementById('comboVal');
+  const comboFillEl = document.getElementById('comboFill');
   const stageLabelEl = document.getElementById('stageLabel');
   const stageIconEl = document.getElementById('stageIcon');
   const evoFillEl = document.getElementById('evoFill');
@@ -97,6 +98,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       ship.x = clamp(ship.x, ship.r, W - ship.r);
     }
     for (const o of hazards) o.x = clamp(o.x, o.r, W - o.r);
+    if (rain) rain.gapX = clamp(rain.gapX, W * 0.18, W * 0.82); // 회전해도 통로 유지
   }
 
   // ---------- 크기 토큰 ----------
@@ -106,8 +108,12 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     SHIP_SIZE = Math.max(48, Math.min(base * 0.16, 100));
   }
   function shipCenterY() {
-    // 하단 터치 버튼 영역 위에 우주선이 놓이도록 여백 확보
-    const bottomSafe = clamp(H * 0.1, 96, 150);
+    // 하단 터치 버튼 '실제 위치' 기준으로 여백 확보(우주선이 버튼 뒤로 숨지 않게)
+    let bottomSafe = clamp(H * 0.1, 96, 150);
+    try {
+      const tb = btnLeft && btnLeft.getBoundingClientRect();
+      if (tb && tb.top > 0 && tb.top < H) bottomSafe = Math.max(bottomSafe, H - tb.top + 14);
+    } catch (e) {}
     return H - SHIP_SIZE * 0.5 - bottomSafe;
   }
 
@@ -228,6 +234,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   let rafId = 0;
   let frameErrors = 0;
   let fxAcc = 0, lastFxHtml = '';
+  let brokeBest = false;         // 이번 판에서 최고 기록을 실시간으로 돌파했는지
+  let overOpenedAt = 0;          // 게임오버 화면 오픈 시각(엔터 연타로 연출 스킵 방지)
   const FLAME_COLORS = ['#ffd93b', '#ff9d6c', '#ff6fa3', '#ffe3a3'];
   const RAINBOW = ['#ff8fb1', '#ffd93b', '#9fe3b0', '#a8d8ff', '#d7c3ff'];
 
@@ -261,6 +269,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     invuln = 0; fever = 0; magnet = 0; slow = 0;
     combo = 0; comboTimer = 0; maxCombo = 0; starsCollected = 0;
     nearMissCd = 0; rain = null; banner = null;
+    brokeBest = false;
     shake = { t: 0, dur: 0, mag: 0 };
     hazTimer = 0.6;
     starTimer = rand(2.5, 4);
@@ -332,6 +341,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   function gameOver() {
     state = 'over';
+    overOpenedAt = performance.now();
     const prevBest = best;
     let res = null;
     // 기록 저장이 실패해도 게임오버 화면은 반드시 뜨도록 방어
@@ -419,6 +429,8 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     fxAcc += dt;
     if (fxAcc < 0.2) return;
     fxAcc = 0;
+    // 콤보 남은 시간 게이지 — '게이지 다 닳기 전에 다음 별!' 목표가 눈에 보인다
+    if (comboFillEl && combo >= 2) comboFillEl.style.width = Math.round(clamp(comboTimer / 6, 0, 1) * 100) + '%';
     let html = '';
     const bar = (t, max, cls) =>
       '<span class="fx-pill ' + cls + '">' +
@@ -432,7 +444,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   // ---------- 스폰 ----------
   function spawnHazard(fx, fvy) {
-    if (hazards.length >= 30) return;
+    if (hazards.length >= (fx != null ? 60 : 30)) return; // 똥비 기둥은 별도 상한
     const isRain = fx != null;
     const def = isRain ? HAZARDS[0] : choice(hazardBag()); // 똥비는 온통 💩
     const size = SHIP_SIZE * rand(0.62, 0.95);
@@ -454,10 +466,11 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   function spawnStar() {
     const size = SHIP_SIZE * 0.55;
+    const golden = Math.random() < 0.12; // 🌟 레어 황금별 — 가끔 나와서 화면을 계속 보게 만든다
     stars.push({
-      x: rand(size, W - size), y: -size, r: size / 2, size,
-      vy: hazardFallSpeed() * 0.72, vx: 0,
-      phase: rand(0, Math.PI * 2),
+      x: rand(size, W - size), y: -size, r: size / 2, size: size * (golden ? 1.15 : 1),
+      vy: hazardFallSpeed() * (golden ? 0.85 : 0.72), vx: 0,
+      phase: rand(0, Math.PI * 2), golden,
     });
   }
 
@@ -521,10 +534,12 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
   }
   function floatText(x, y, text, opts = {}) {
     if (floatTexts.length > 12) floatTexts.shift();
+    const size = opts.size || clamp(W * 0.045, 18, 26);
+    const half = size * 0.55 * String(text).length / 2; // 대략적 반폭
     floatTexts.push({
-      x: clamp(x, 40, W - 40), y, text,
+      x: clamp(x, half + 8, W - half - 8), y, text,
       col: opts.col || '#8a5cc7',
-      size: opts.size || clamp(W * 0.045, 18, 26),
+      size,
       life: 0, maxLife: opts.max || 0.9,
     });
   }
@@ -557,6 +572,13 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   function addScore(n) {
     score += n;
+    // 플레이 중 최고 기록을 처음 넘는 순간 바로 축하(게임오버까지 기다리지 않음)
+    if (!brokeBest && best > 0 && score > best) {
+      brokeBest = true;
+      showBanner('🏆 최고 기록 돌파!');
+      burst(ship.x, ship.y, RAINBOW, REDUCED ? 8 : 24, { speed: 300 });
+      try { sfx.fanfare(); } catch (e) {}
+    }
     checkEvolve();
     updateHud();
   }
@@ -726,7 +748,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
         } else s.y += s.vy * tScale * dt;
       } else {
         s.y += s.vy * tScale * dt;
-        s.x += Math.sin(s.phase) * 14 * dt;
+        s.x += Math.sin(s.phase) * (s.golden ? 34 : 14) * dt; // 황금별은 크게 지그재그
       }
       if (hit(ship, s)) {
         stars.splice(i, 1);
@@ -734,10 +756,10 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
         combo++;
         comboTimer = 6;
         if (combo > maxCombo) maxCombo = combo;
-        const bonus = 20 + Math.min(combo, 6) * 5;
-        floatText(s.x, s.y - 10, '+' + bonus, { col: '#b0651a' });
-        burst(s.x, s.y, ['#ffd93b', '#fff6d6', '#ffb63b'], 10, { speed: 200 });
-        try { combo > 0 && combo % 5 === 0 ? sfx.star() : sfx.pop(); } catch (e) {}
+        const bonus = (s.golden ? 50 : 20) + Math.min(combo, 6) * 5;
+        floatText(s.x, s.y - 10, (s.golden ? '🌟 +' : '+') + bonus, { col: s.golden ? '#d78a00' : '#b0651a' });
+        burst(s.x, s.y, ['#ffd93b', '#fff6d6', '#ffb63b'], s.golden ? 20 : 10, { speed: s.golden ? 280 : 200 });
+        try { s.golden || (combo > 0 && combo % 5 === 0) ? sfx.star() : sfx.pop(); } catch (e) {}
         addScore(bonus);
         continue;
       }
@@ -995,7 +1017,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       ctx.restore();
       drawEmoji(it.emoji, it.x, it.y + yoff, it.size, 0);
     }
-    for (const s of stars) drawEmoji('⭐', s.x, s.y, s.size, Math.sin(s.phase) * 0.25);
+    for (const s of stars) drawEmoji(s.golden ? '🌟' : '⭐', s.x, s.y, s.size, Math.sin(s.phase) * 0.25);
     for (const o of hazards) drawEmoji(o.emoji, o.x, o.y, o.size, o.rot);
     drawParticles();
     drawShip();
@@ -1054,6 +1076,7 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
       frameErrors++;
       particles.length = 0;
       floatTexts.length = 0;
+      try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; } catch (e2) {} // 컨텍스트 복구
       if (frameErrors > 90) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -1064,48 +1087,65 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
 
   // ---------- 입력 ----------
   function onKeyDown(e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { leftPressed = true; e.preventDefault(); }
-    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { rightPressed = true; e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.code === 'KeyA') { leftPressed = true; e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.code === 'KeyD') { rightPressed = true; e.preventDefault(); }
     else if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape')) {
       if (state === 'playing' || state === 'countdown') { e.preventDefault(); pauseGame(); }
       else if (state === 'paused') { e.preventDefault(); resumeGame(); }
     }
     else if ((e.key === 'Enter' || e.key === ' ')) {
-      if (state === 'start' || state === 'over') { e.preventDefault(); startGame(); }
+      if (state === 'start' || state === 'over') {
+        // 게임오버 직후 0.7초는 무시 — 연타로 신기록/도장 연출이 스킵되지 않게
+        if (state === 'over' && performance.now() - overOpenedAt < 700) return;
+        e.preventDefault(); startGame();
+      }
       else if (state === 'paused') { e.preventDefault(); resumeGame(); }
     }
   }
   function onKeyUp(e) {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') leftPressed = false;
-    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') rightPressed = false;
+    if (e.key === 'ArrowLeft' || e.code === 'KeyA') leftPressed = false;
+    else if (e.key === 'ArrowRight' || e.code === 'KeyD') rightPressed = false;
   }
 
   function bindHold(btn, setter) {
-    // 버튼 위에서의 입력만 기본동작 취소(더블탭 줌/선택 방지)
-    const press = (e) => { e.preventDefault(); setter(true); btn.classList.add('is-pressed'); };
-    const release = (e) => { if (e) e.preventDefault(); setter(false); btn.classList.remove('is-pressed'); };
+    // 버튼별 활성 pointerId 를 기억 — 두 엄지로 좌/우를 번갈아 눌러도 서로 안 풀린다
+    let pid = null;
+    const press = (e) => { e.preventDefault(); pid = e.pointerId; setter(true); btn.classList.add('is-pressed'); };
+    const releaseIf = (e) => {
+      if (pid != null && e && e.pointerId != null && e.pointerId !== pid) return; // 다른 손가락 무시
+      pid = null;
+      setter(false); btn.classList.remove('is-pressed');
+    };
+    const localRelease = (e) => { if (e) e.preventDefault(); releaseIf(e); };
     btn.addEventListener('pointerdown', press);
-    btn.addEventListener('pointerup', release);
-    btn.addEventListener('pointerleave', release);
-    btn.addEventListener('pointercancel', release);
-    // 포인터가 버튼 밖에서 떼지는 경우 대비 — 전역에선 '상태만' 해제(preventDefault 금지:
-    // 시작/다시하기/홈 버튼의 click 이 막히지 않도록)
-    window.addEventListener('pointerup', () => { setter(false); btn.classList.remove('is-pressed'); });
+    btn.addEventListener('pointerup', localRelease);
+    btn.addEventListener('pointerleave', localRelease);
+    btn.addEventListener('pointercancel', localRelease);
+    // 버튼 밖에서 떼는 경우 — 전역에선 preventDefault 없이 '상태만' 해제
+    window.addEventListener('pointerup', (e) => releaseIf(e));
+    window.addEventListener('pointercancel', (e) => releaseIf(e));
   }
 
   // 캔버스 드래그 조종: 손가락(마우스)을 누른 채 움직이면 우주선이 따라온다
   function bindDrag() {
+    let dragPid = null;
     canvas.addEventListener('pointerdown', (e) => {
-      if (state !== 'playing') return;
+      // 카운트다운 중 미리 눌러둬도 '출발!' 후 바로 따라온다(눌렀는데 무반응 방지)
+      if (state !== 'playing' && state !== 'countdown') return;
       e.preventDefault();
+      dragPid = e.pointerId;
       dragX = e.clientX;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (dragX == null) return;
+      if (dragX == null || e.pointerId !== dragPid) return; // 두 번째 손가락이 가로채지 않게
       dragX = e.clientX;
     });
-    const end = () => { dragX = null; };
+    const end = (e) => {
+      if (dragPid != null && e && e.pointerId != null && e.pointerId !== dragPid) return;
+      dragPid = null;
+      dragX = null;
+    };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
     window.addEventListener('pointerup', end);
@@ -1132,8 +1172,16 @@ installGameGuard({ homeHref: '../../index.html' })  // 스크린 타임: 초과 
     bindHold(btnRight, (v) => (rightPressed = v));
     bindDrag();
     btnStart.addEventListener('click', startGame);
-    btnRetry.addEventListener('click', startGame);
+    btnRetry.addEventListener('click', () => {
+      if (performance.now() - overOpenedAt < 700) return; // 더블탭 연출 스킵 방지
+      startGame();
+    });
     btnResume.addEventListener('click', resumeGame);
+    // 플레이 중 🏠 오탭 → 판이 통째로 날아가지 않게 일시정지 화면(홈 버튼 포함)으로 한 단계
+    const homeBtn = document.getElementById('homeBtn');
+    if (homeBtn) homeBtn.addEventListener('click', (e) => {
+      if (state === 'playing' || state === 'countdown') { e.preventDefault(); pauseGame(); }
+    });
     btnRestart.addEventListener('click', startGame);
     btnPause.addEventListener('click', () => { if (state === 'paused') resumeGame(); else pauseGame(); });
     btnMute.addEventListener('click', () => { try { sfx.toggleMute(); } catch (e) {} refreshMuteIcon(); });

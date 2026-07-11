@@ -131,6 +131,7 @@ export function reducer(state, action) {
       return { ...state, elapsed: action.value }
 
     case 'WIN': {
+      if (state.win) return state // 중복 WIN 액션 방어(기록/스탬프 이중 지급 차단)
       const stars = calcStars(state.level, state.moves, state.elapsed)
       const win = { stars, moves: state.moves, elapsed: state.elapsed }
       if (state.coop) {
