@@ -55,7 +55,7 @@ const StartScreen = ({ onStart }) => {
           {[
             { code: 'ko',   label: '한글' },
             { code: 'en',   label: 'English' },
-            { code: 'math', label: '산수' },
+            { code: 'math', label: '구구단' },
           ].map((opt) => {
             const selected = language === opt.code;
             return (
@@ -91,7 +91,7 @@ const StartScreen = ({ onStart }) => {
         {language === 'en'
           ? 'Type the word on the balloon to pop it!'
           : language === 'math'
-            ? '풍선의 숫자나 식의 정답을 입력하면 풍선이 팡! 터져요.'
+            ? '2단부터 9단까지 구구단이 나와요. 답을 입력하면 풍선이 팡! 터져요.'
             : '풍선에 적힌 글자를 아래 칸에 똑같이 입력하면 풍선이 팡! 터져요.'}
       </p>
     </div>

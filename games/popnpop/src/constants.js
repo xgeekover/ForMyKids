@@ -20,24 +20,40 @@ const BASE_TIERS = [
   { spawnMs: 3800, speed: 10 },
 ];
 
-// 산수 모드는 계산 시간이 필요하므로 한글/영어보다 더 천천히 떠오른다.
-const MATH_TIERS = [
-  { spawnMs: 6500, speed: 4   },
-  { spawnMs: 6000, speed: 4.5 },
-  { spawnMs: 5500, speed: 5   },
-  { spawnMs: 5000, speed: 5.5 },
-  { spawnMs: 4500, speed: 6   },
-];
+// ─── 산수(구구단) 난이도 ──────────────────────────────────────────
+//
+// **난이도는 오직 풍선 속도로 올린다.** 문제는 처음부터 끝까지 2~9단 구구단이라
+// 내용이 어려워지지 않는다 — 대신 답할 시간이 점점 줄어든다.
+//
+// `speed` 는 **화면 높이의 %/초** 다(풍선이 0 → 105 까지 오른다).
+// 그래서 답할 시간은 `105 / speed` 초이고, 이 값이 실제로 체감하는 난이도다.
+//
+//   레벨  1 → 4.0  → 26초   처음 배우는 아이도 세어 볼 수 있다
+//   레벨 10 → 6.0  → 17초
+//   레벨 20 → 8.3  → 13초
+//   레벨 30 → 10.5 → 10초
+//   레벨 50 → 15.0 →  7초   외워야 닿는 속도
+//
+// 전에는 5단계를 5레벨마다 되풀이해서 **레벨이 올라도 속도가 제자리로 돌아왔다**
+// (내용 카테고리가 5레벨마다 바뀌던 시절의 설계다). 이제 되돌아오지 않는다.
+const MATH_SPEED_START = 4;
+const MATH_SPEED_END = 15;
+
+// 화면에 동시에 떠 있는 풍선 수. 속도만 올리고 스폰 간격을 그대로 두면 풍선이
+// 빨리 빠져나가 **화면이 오히려 비어 버린다** — 간격을 체공 시간에 맞춰 줄여
+// 늘 이만큼 떠 있게 한다. 난이도를 정하는 건 여전히 속도다.
+const MATH_ON_SCREEN = 3.5;
 
 // 레벨/모드에 따른 풍선 스폰 주기/이동 속도
 // - 1~30레벨: 5단계 묶음을 반복 (카테고리가 바뀌어도 속도는 다시 천천히 시작)
 // - 31레벨 이후: 점진적으로 더 빨라짐
 export const getLevelConfig = (language, level) => {
   if (language === 'math') {
-    if (level <= 30) return MATH_TIERS[(level - 1) % 5];
-    const over = level - 30;
-    const spawnMs = Math.max(2000, 4500 - over * 150);
-    const speed = Math.min(20, 6 + over * 0.8);
+    // 1 → MAX_LEVEL 을 일직선으로 잇는다. 레벨이 오르면 속도도 반드시 오른다.
+    const t = Math.min(Math.max((level - 1) / (MAX_LEVEL - 1), 0), 1);
+    const speed = MATH_SPEED_START + (MATH_SPEED_END - MATH_SPEED_START) * t;
+    // 체공 시간(105/speed)을 화면에 띄울 개수로 나눈 것이 스폰 간격이다.
+    const spawnMs = Math.max(1500, Math.round((105 / speed) * 1000 / MATH_ON_SCREEN));
     return { spawnMs, speed };
   }
   if (level <= 30) {
@@ -149,56 +165,23 @@ const getWordPool = (language, level) => {
 // ─── 산수 모드 문제 생성 ─────────────────────────────────────────
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
-// 풍선에 적힐 표시 문구 / 입력해야 할 정답을 한 쌍으로 생성한다.
-//   1~3   : 한 자리 숫자 따라치기
-//   4~6   : 두 자리 숫자
-//   7~10  : 세 자리 숫자
-//   11~15 : 한 자리 덧셈/뺄셈 (음수 결과 없음)
-//   16~20 : 두 자리 덧셈/뺄셈 (음수 결과 없음)
-//   21~30 : 구구단 (2~9단)
-const generateMathContent = (level) => {
-  if (level <= 3) {
-    const n = randInt(0, 9);
-    return { display: String(n), answer: String(n) };
-  }
-  if (level <= 6) {
-    const n = randInt(10, 99);
-    return { display: String(n), answer: String(n) };
-  }
-  if (level <= 10) {
-    const n = randInt(100, 999);
-    return { display: String(n), answer: String(n) };
-  }
-  if (level <= 15) {
-    if (Math.random() < 0.5) {
-      const a = randInt(1, 9);
-      const b = randInt(0, 9);
-      return { display: `${a}+${b}`, answer: String(a + b) };
-    }
-    const a = randInt(1, 9);
-    const b = randInt(0, a);
-    return { display: `${a}-${b}`, answer: String(a - b) };
-  }
-  if (level <= 20) {
-    if (Math.random() < 0.5) {
-      const a = randInt(10, 99);
-      const b = randInt(10, 99);
-      return { display: `${a}+${b}`, answer: String(a + b) };
-    }
-    const a = randInt(10, 99);
-    const b = randInt(10, a);
-    return { display: `${a}-${b}`, answer: String(a - b) };
-  }
-  // 21~30 (그리고 그 이후): 구구단
+// 산수 모드의 문제 — **2단부터 9단까지 구구단**을 매번 무작위로 낸다.
+//
+// 레벨에 따라 문제가 쉬워지거나 어려워지지 않는다. 구구단은 "단계적으로 배우는 것" 이
+// 아니라 **반복해서 몸에 붙이는 것**이고, 8×7 이 3×2 보다 어려운 것도 아니다.
+// 올라가는 것은 오직 답할 시간(= 풍선 속도)이다.
+//
+// 단(a)은 2~9, 곱하는 수(b)는 1~9 — 2×1 부터 9×9 까지가 구구단이다.
+const generateMathContent = () => {
   const a = randInt(2, 9);
-  const b = randInt(2, 9);
+  const b = randInt(1, 9);
   return { display: `${a}×${b}`, answer: String(a * b) };
 };
 
 // 풍선에 표시할 텍스트와 입력 정답을 한 쌍으로 반환한다.
 // 한글/영어는 표시 = 정답이고, 산수는 문제 = 표시 / 계산값 = 정답.
 export const getBalloonContent = (language, level) => {
-  if (language === 'math') return generateMathContent(level);
+  if (language === 'math') return generateMathContent();
   const pool = getWordPool(language, level);
   const word = pool && pool.length ? pool[Math.floor(Math.random() * pool.length)] : '?';
   return { display: word, answer: word };
