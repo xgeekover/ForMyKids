@@ -40,9 +40,11 @@ for (let lv = 1; lv <= MAX_LEVEL; lv++) {
 ok(`속도 단조 증가: 레벨 1 → ${MAX_LEVEL}`)
 
 // 답할 시간 = 105 / speed 초 (풍선이 화면 높이의 %/초로 0 → 105 까지 오른다).
-// 시작은 아이가 세어 볼 만큼 넉넉하고, 끝은 외워야 닿을 만큼 짧아야 한다.
+// 시작은 세어 볼 만큼 넉넉하되 **지루하면 안 된다** — 26초로 뒀더니 풍선이 멈춰 있는
+// 것처럼 보였다. 끝은 외워야 닿을 만큼 짧아야 한다.
 const secondsAt = (lv) => 105 / getLevelConfig('math', lv).speed
-assert.ok(secondsAt(1) >= 20, `레벨 1 은 20초 이상이어야 한다 (${secondsAt(1).toFixed(1)}초)`)
+assert.ok(secondsAt(1) >= 14, `레벨 1 은 14초 이상이어야 한다 — 세어 볼 시간 (${secondsAt(1).toFixed(1)}초)`)
+assert.ok(secondsAt(1) <= 20, `레벨 1 은 20초 이하여야 한다 — 더 느리면 멈춘 것처럼 보인다 (${secondsAt(1).toFixed(1)}초)`)
 assert.ok(secondsAt(MAX_LEVEL) <= 8, `최고 레벨은 8초 이하여야 한다 (${secondsAt(MAX_LEVEL).toFixed(1)}초)`)
 assert.ok(secondsAt(MAX_LEVEL) >= 5, '최고 레벨이라도 5초는 줘야 한다 — 입력할 시간이 필요하다')
 ok(`답할 시간: ${secondsAt(1).toFixed(0)}초 → ${secondsAt(MAX_LEVEL).toFixed(0)}초`)
